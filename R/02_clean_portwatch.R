@@ -4,7 +4,7 @@
 
 suppressPackageStartupMessages(library(data.table))
 
-dir.create("data/processed", showWarnings = FALSE)
+dir.create("data/processed/port-activity", recursive = TRUE, showWarnings = FALSE)
 dir.create("outputs/qa", recursive = TRUE, showWarnings = FALSE)
 
 combined_path <- "data/raw/port-activity/philippines-daily-port-activity-data-and-shipment-estimates.csv"
@@ -140,7 +140,7 @@ daily <- p[, .(
   import_tanker = as.numeric(import_tanker)
 )]
 setorder(daily, date, portid)
-fwrite(daily, "data/processed/port_daily_clean.csv")
+fwrite(daily, "data/processed/port-activity/port_daily_clean.csv")
 
 monthly <- daily[, .(
   import_tons = sum(import_tons),
@@ -154,7 +154,7 @@ monthly[, days_in_month := as.integer(lubridate::days_in_month(
 monthly[, complete_month := days_observed == days_in_month]
 monthly <- monthly[, .(month, year, import_tons, portcalls, n_ports,
                        days_observed, days_in_month, complete_month)]
-fwrite(monthly, "data/processed/port_monthly.csv")
+fwrite(monthly, "data/processed/port-activity/port_monthly.csv")
 
 port_list <- daily[, .(
   total_import_tons = sum(import_tons),

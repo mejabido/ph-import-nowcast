@@ -3,7 +3,7 @@
 
 suppressPackageStartupMessages(library(data.table))
 
-dir.create("data/processed", showWarnings = FALSE)
+dir.create("data/processed/ph-import-data", recursive = TRUE, showWarnings = FALSE)
 dir.create("outputs/qa", recursive = TRUE, showWarnings = FALSE)
 
 raw_dir <- "data/raw/ph-import-data"
@@ -110,7 +110,7 @@ monthly[, `:=`(
 )]
 monthly[, month := sprintf("%04d-%02d", year, month_num)]
 monthly <- monthly[, .(month, year, fob_usd, insurance_usd, freight_usd, cif_usd)]
-fwrite(monthly, "data/processed/imports_monthly.csv")
+fwrite(monthly, "data/processed/ph-import-data/imports_monthly.csv")
 
 # Fuel / non-fuel split using chapter 27 only.
 fuel_monthly <- rows[, .(
@@ -123,7 +123,7 @@ fuel_monthly[, `:=`(
   fuel_share = fuel_fob_usd / total_fob_usd
 )]
 fuel_monthly <- fuel_monthly[, .(month, year, total_fob_usd, fuel_fob_usd, nonfuel_fob_usd, fuel_share)]
-fwrite(fuel_monthly, "data/processed/imports_fuel_monthly.csv")
+fwrite(fuel_monthly, "data/processed/ph-import-data/imports_fuel_monthly.csv")
 
 # Chapter 27 code bridge table: shows the codes actually present in each PSCC vintage.
 fuel_map <- rows[(fuel), .(

@@ -15,10 +15,10 @@ port_list <- fread("outputs/qa/port_list.csv")
 brent_checks <- fread("outputs/qa/brent_checks.csv")
 brent_annual <- fread("outputs/qa/brent_annual_crosscheck.csv")
 fuel_map <- fread("outputs/fuel_code_map.csv")
-fuel_monthly <- fread("data/processed/imports_fuel_monthly.csv")
-imports_monthly <- fread("data/processed/imports_monthly.csv")
-port_monthly <- fread("data/processed/port_monthly.csv")
-brent_monthly <- fread("data/processed/brent_monthly.csv")
+fuel_monthly <- fread("data/processed/ph-import-data/imports_fuel_monthly.csv")
+imports_monthly <- fread("data/processed/ph-import-data/imports_monthly.csv")
+port_monthly <- fread("data/processed/port-activity/port_monthly.csv")
+brent_monthly <- fread("data/processed/brent-crude-history/brent_monthly.csv")
 
 md_table <- function(x) {
   paste(knitr::kable(x, format = "pipe"), collapse = "\n")
@@ -93,11 +93,11 @@ report <- c(
   "",
   "| File | Contents |",
   "|---|---|",
-  "| `data/processed/imports_monthly.csv` | 94 months, 2019-01 to 2026-10: FOB, insurance, freight, CIF (USD) |",
-  "| `data/processed/imports_fuel_monthly.csv` | 94 months: total FOB, fuel (chapter 27) FOB, nonfuel FOB, fuel share |",
-  "| `data/processed/port_daily_clean.csv` | 75,634 port × day rows: port calls, incoming shipment tons, and import category components |",
-  "| `data/processed/port_monthly.csv` | 96 months: all-port import tons, port calls, coverage flags |",
-  "| `data/processed/brent_monthly.csv` | 475 months, 1987-05 to 2026-11: Brent USD/barrel |",
+  "| `data/processed/ph-import-data/imports_monthly.csv` | 94 months, 2019-01 to 2026-10: FOB, insurance, freight, CIF (USD) |",
+  "| `data/processed/ph-import-data/imports_fuel_monthly.csv` | 94 months: total FOB, fuel (chapter 27) FOB, nonfuel FOB, fuel share |",
+  "| `data/processed/port-activity/port_daily_clean.csv` | 75,634 port × day rows: port calls, incoming shipment tons, and import category components |",
+  "| `data/processed/port-activity/port_monthly.csv` | 96 months: all-port import tons, port calls, coverage flags |",
+  "| `data/processed/brent-crude-history/brent_monthly.csv` | 475 months, 1987-05 to 2026-11: Brent USD/barrel |",
   "| `outputs/fuel_code_map.csv` | Chapter 27 codes seen in each PSCC vintage with row counts and FOB totals |",
   "",
   "## 1. PSA imports (8 CSVs, 2019–Oct 2026)",
