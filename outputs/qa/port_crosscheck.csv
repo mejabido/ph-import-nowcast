@@ -1,0 +1,53 @@
+direction,slug,portid,portname,file_rows,combined_rows,merged_rows,matched_rows,mismatched_rows
+arrivals,amlan,port2208,Amlan,2909,2909,2909,2909,0
+arrivals,bacolod,port2395,Bacolod,2909,2909,2909,2909,0
+arrivals,balayan,port2210,Balayan,2909,2909,2909,2116,793
+arrivals,batangas,port125,Batangas City,2909,2909,2909,2909,0
+arrivals,buco,port182,Buco,2909,2909,2909,2909,0
+arrivals,butuan,port198,Butuan City,2909,2909,2909,2909,0
+arrivals,cagayan-de-oro,port202,Cagayan de Oro,2909,2909,2909,2909,0
+arrivals,calaca,port2209,Calaca,2909,2909,2909,2909,0
+arrivals,cebu,port224,Cebu,2909,2909,2909,2909,0
+arrivals,davao,port281,Davao,2909,2909,2909,2909,0
+arrivals,general-santos,port386,General Santos,2909,2909,2909,2909,0
+arrivals,iligan,port488,Iligan,2909,2909,2909,2909,0
+arrivals,iloilo,port2055,Iloilo,2909,2909,2909,2909,0
+arrivals,isabela,port2207,Isabel,2909,2909,2909,2909,0
+arrivals,jimenez-osamis,port520,"Jimenez, Ozamis",2909,2909,2909,2909,0
+arrivals,manila,port694,Manila,2909,2909,2909,2909,0
+arrivals,masao,port716,Masao,2909,2909,2909,2909,0
+arrivals,nasipit-port,port797,Nasipit Port,2909,2909,2909,2909,0
+arrivals,ormoc,port858,Ormoc,2909,2909,2909,2909,0
+arrivals,pagbilao,port2384,Pagbilao,2909,2909,2909,2909,0
+arrivals,ph-offshore-oil-terminal-1,fso152,Philippines - Offshore Oil Terminal 1,2909,2909,2909,2909,0
+arrivals,puerto-princesa,port1056,Puerto Princesa,2909,2909,2909,2909,0
+arrivals,subic-bay,port1232,Subic Bay,2909,2909,2909,2909,0
+arrivals,surigao,port1238,Surigao City,2909,2909,2909,2909,0
+arrivals,villanueva,port1366,Villanueva,2909,2909,2909,2909,0
+arrivals,zamboanga,port1420,Zamboanga,2909,2909,2909,2909,0
+incoming,amlan,port2208,Amlan,2909,2909,2909,2909,0
+incoming,bacolod,port2395,Bacolod,2909,2909,2909,2909,0
+incoming,balayan,port2210,Balayan,2909,2909,2909,2478,431
+incoming,batangas,port125,Batangas City,2909,2909,2909,2909,0
+incoming,buco,port182,Buco,2909,2909,2909,2909,0
+incoming,butuan,port198,Butuan City,2909,2909,2909,2909,0
+incoming,cagayan-de-oro,port202,Cagayan de Oro,2909,2909,2909,2909,0
+incoming,calaca,port2209,Calaca,2909,2909,2909,2909,0
+incoming,cebu,port224,Cebu,2909,2909,2909,2909,0
+incoming,davao,port281,Davao,2909,2909,2909,2909,0
+incoming,general-santos,port386,General Santos,2909,2909,2909,2909,0
+incoming,iligan,port488,Iligan,2909,2909,2909,2909,0
+incoming,iloilo,port2055,Iloilo,2909,2909,2909,2909,0
+incoming,isabela,port2207,Isabel,2909,2909,2909,2909,0
+incoming,jimenez-osamis,port520,"Jimenez, Ozamis",2909,2909,2909,2909,0
+incoming,manila,port694,Manila,2909,2909,2909,2909,0
+incoming,masao,port716,Masao,2909,2909,2909,2909,0
+incoming,nasipit-port,port797,Nasipit Port,2909,2909,2909,2909,0
+incoming,ormoc,port858,Ormoc,2909,2909,2909,2909,0
+incoming,pagbilao,port2384,Pagbilao,2909,2909,2909,2909,0
+incoming,ph-offshore-oil-terminal-1,fso152,Philippines - Offshore Oil Terminal 1,2909,2909,2909,2909,0
+incoming,puerto-princesa,port1056,Puerto Princesa,2909,2909,2909,2909,0
+incoming,subic-bay,port1232,Subic Bay,2909,2909,2909,2909,0
+incoming,surigao,port1238,Surigao City,2909,2909,2909,2909,0
+incoming,villanueva,port1366,Villanueva,2909,2909,2909,2909,0
+incoming,zamboanga,port1420,Zamboanga,2909,2909,2909,2909,0
