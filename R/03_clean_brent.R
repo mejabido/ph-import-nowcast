@@ -4,7 +4,7 @@
 
 suppressPackageStartupMessages(library(data.table))
 
-dir.create("data/processed", showWarnings = FALSE)
+dir.create("data/processed/brent-crude-history", recursive = TRUE, showWarnings = FALSE)
 dir.create("outputs/qa", recursive = TRUE, showWarnings = FALSE)
 
 # --- FRED monthly primary ----------------------------------------------------
@@ -22,7 +22,7 @@ fred_missing <- setdiff(expected_months, fred$month)
 
 brent_monthly <- fred[, .(month, brent_usd, source = "FRED MCOILBRENTEU")]
 setorder(brent_monthly, month)
-fwrite(brent_monthly, "data/processed/brent_monthly.csv")
+fwrite(brent_monthly, "data/processed/brent-crude-history/brent_monthly.csv")
 
 # --- EIA annual cross-check --------------------------------------------------
 eia_file <- "data/raw/brent-crude-history/eia_Europe_Brent_Spot_Price_FOB.csv"

@@ -19,6 +19,12 @@ Provenance note: the timestamp came from the earliest saved raw file, `TABLE 7.1
 | `ph-import-data/TABLE 2.1E  VALUE AND VOLUME OF PHILIPPINE IMPORTS BY COMMODITY AND COUNTRY OF ORIGIN (JANUARY - DECEMBER 2025).csv` | PSA OpenStat | Table 2.1E: imports by commodity and country of origin, Jan–Dec 2025 (PSCC2022) | https://openstat.psa.gov.ph/Portals/0/files/IMTS/Import/csv/TABLE%202.1E%20%20VALUE%20AND%20VOLUME%20OF%20PHILIPPINE%20IMPORTS%20BY%20COMMODITY%20AND%20COUNTRY%20OF%20ORIGIN%20(JANUARY%20-%20DECEMBER%202025).csv | 2026-12-28 00:43:04 PST (+0800) | USD (FOB, insurance, freight); gross weight kg; quantity various | `0ff876c0ebef80467f4a27df8ece7fc108705887bd41a2ef4f4f92fdf2909ce3` |
 | `ph-import-data/TABLE 2.1E  VALUE AND VOLUME OF PHILIPPINE IMPORTS BY COMMODITY AND COUNTRY OF ORIGIN (JANUARY - OCTOBER 2026) PRELIMINARY.csv` | PSA OpenStat | Table 2.1E: imports by commodity and country of origin, Jan–Oct 2026 (PSCC2022, preliminary) | https://openstat.psa.gov.ph/Portals/0/files/IMTS/Import/csv/TABLE%202.1E%20%20VALUE%20AND%20VOLUME%20OF%20PHILIPPINE%20IMPORTS%20BY%20COMMODITY%20AND%20COUNTRY%20OF%20ORIGIN%20(JANUARY%20-%20OCTOBER%202026)%20PRELIMINARY.csv | 2026-12-28 00:43:04 PST (+0800) | USD (FOB, insurance, freight); gross weight kg; quantity various | `995cf36930b53c3db7db1dc88579b53008b6f2196ecfd5903b25711826758584` |
 
+### PSA annual merchandise trade release dates, 2019–2026
+
+| File | Source | Series / table | URL | Downloaded (PST, +0800) | Units | SHA-256 |
+|---|---|---|---|---|---|---|
+| `ph-import-data/2026-12-28-1533 Release dates of highlights of the Philippine export and import statistics.md` | PSA | Release dates for annual International Merchandise Trade Statistics highlights, 2019–2025 reports, 2026 forum announcements (9 entries) | https://psa.gov.ph/statistics/export-import/annual/index | 2026-12-28 15:33 PST (+0800) | Release dates (calendar dates) | `df37703384ec80b74975e478922290d2913b628e5e54d71b2b203294a24df8a8` |
+
 ### IMF PortWatch port activity, 2019-01-01 to 2026-12-18
 
 | File | Source | Series / table | URL | Downloaded (PST, +0800) | Units | SHA-256 |
@@ -116,10 +122,12 @@ All files cover 2019-01-01 to 2026-12-18 (2,909 daily rows), one file per port. 
 - PortWatch combined file came from HDX (signed S3 download from the dataset resource). Per-port files are IMF PortWatch port-level CSV downloads; each port has separate arrivals and incoming-shipment files. Combined file has 75,634 rows = 26 ports × 2,909 days, no missing dates.
 - Brent primary price control is FRED `MCOILBRENTEU` (monthly, through 2026-11, no partial month); EIA annual `RBRTE` is used as a cross-check (differs from FRED annual mean by at most 0.28 USD across 1987–2025). Macrotrends files are retained for provenance only; their 2026-12-22 value is partial-month and not used.
 - Per-port PortWatch Balayan files (`arrivals-of-ships/balayan-arrivals-of-ships.csv`, `incoming-shipment/balayan-incoming-shipment.csv`) are byte-identical to the Masao files (same MD5) and do not match the combined Balayan rows. The combined HDX file is the canonical source for all 26 ports; see `outputs/qa_report.md`.
+- Annual release-date file is a manually saved Markdown capture of PSA annual highlights listings; timestamp in filename is 2026-12-28 15:33 PST (+0800). It covers annual reports and 2026 forum announcements only, not monthly Foreign Trade Statistics releases.
 
 ## Pending inputs / checks
 
-- [ ] PSA Foreign Trade Statistics release calendar (for nowcast dates and leakage guard).
+- [ ] PSA monthly Foreign Trade Statistics release calendar (for monthly nowcast dates and leakage guard). Current annual release-date file does not cover monthly releases.
+- [x] PSA annual International Merchandise Trade Statistics release dates (2019–2026; annual highlights and 2026 forum announcements).
 - [x] Build monthly fuel-excluded target from import detail: PSCC chapter 27 only; bridge table in `outputs/fuel_code_map.csv`.
 - [ ] Validate summed import detail against published monthly total import series (pending: no published reference series in repo; OpenStat API blocked).
 - [x] Confirm 2019–2025 import value units: USD FOB, insurance, freight (see 2026 table title and magnitudes; cleaned outputs in USD).
