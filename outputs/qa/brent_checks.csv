@@ -1,0 +1,14 @@
+metric,value
+fred_rows,475
+fred_first_month,1987-05
+fred_last_month,2026-11
+fred_expected_months,475
+fred_missing_months,0
+fred_duplicate_months,0
+fred_na_values,0
+eia_annual_rows,39
+eia_first_year,1987
+eia_last_year,2025
+overlap_years,39
+max_abs_annual_diff_usd,0.2792
+mean_abs_annual_diff_usd,0.0657

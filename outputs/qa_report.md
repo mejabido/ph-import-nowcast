@@ -1,0 +1,176 @@
+# Data-cleaning QA report
+
+Prepared: 2026-12-28. Scope: clean and date the raw inputs for the Philippine import nowcast (Sprint 1 work item, 30 Dec – 2 Jan). The monthly nowcast panel is built later.
+
+## Locked decisions
+
+- **Imports target:** PSA monthly merchandise import value in USD FOB. Insurance and freight retained separately, so CIF can be constructed if needed.
+- **Fuel-excluded target:** PSCC chapter 27 only (Mineral fuels, lubricants and related materials), applied to every classification vintage.
+- **Port activity:** all 26 Philippines ports in the IMF PortWatch combined file; primary series is the monthly sum of daily incoming shipment estimate (`import`, metric tons). No container-type split.
+- **Price control:** FRED `MCOILBRENTEU` (Europe Brent Spot Price FOB, monthly average, USD/barrel) as primary; EIA annual series used as a cross-check only.
+- **Raw source of record for ports:** the combined HDX PortWatch file. Per-port downloads are a cross-check.
+
+## Processed outputs
+
+| File | Contents |
+|---|---|
+| `data/processed/imports_monthly.csv` | 94 months, 2019-01 to 2026-10: FOB, insurance, freight, CIF (USD) |
+| `data/processed/imports_fuel_monthly.csv` | 94 months: total FOB, fuel (chapter 27) FOB, nonfuel FOB, fuel share |
+| `data/processed/port_daily_clean.csv` | 75,634 port × day rows: port calls, incoming shipment tons, and import category components |
+| `data/processed/port_monthly.csv` | 96 months: all-port import tons, port calls, coverage flags |
+| `data/processed/brent_monthly.csv` | 475 months, 1987-05 to 2026-11: Brent USD/barrel |
+| `outputs/fuel_code_map.csv` | Chapter 27 codes seen in each PSCC vintage with row counts and FOB totals |
+
+## 1. PSA imports (8 CSVs, 2019–Oct 2026)
+
+Parsing handled BOM headers, embedded-newline headers, the two title rows and `YEAR = 26` in the 2026 file, comma-formatted numbers, and trailing blank rows. Only trade flow `M` was retained; all files already contain imports only.
+
+| year|pscc     | data_rows| blank_rows| missing_months| duplicate_rows| negative_fob_rows|
+|----:|:--------|---------:|----------:|--------------:|--------------:|-----------------:|
+| 2019|PSCC2015 |    459894|     391569|              0|              0|                 0|
+| 2020|PSCC2015 |    406886|          0|              0|              0|                 0|
+| 2021|PSCC2019 |    506496|          0|              0|              0|                 0|
+| 2022|PSCC2019 |    527737|          0|              0|              0|                 0|
+| 2023|PSCC2019 |    520940|          0|              0|              0|                 0|
+| 2024|PSCC2022 |    524036|          0|              0|              0|                 0|
+| 2025|PSCC2022 |    510885|          0|              0|              0|                 0|
+| 2026|PSCC2022 |    417340|      93167|              0|              0|                 0|
+
+**Checks:** no duplicate `year × month × commodity code × country code` rows; no negative FOB values; 94 expected months present with no gaps; 2026 covers January–October only (preliminary). Blank rows are trailing CSV padding, not data.
+
+**Units:** file title for 2026 reads `(VALUE IN US DOLLARS)`; values match published magnitudes in single US dollars. Units noted in `data/raw/MANIFEST.md` for all years.
+
+### Fuel mapping (chapter 27 only)
+
+PSCC classification changes across files (2015, 2019, 2022), but chapter 27 is the same top-level category in all three. Fuel is flagged by commodity code prefix `27`, so no cross-vintage numeric crosswalk is needed. Every chapter 27 code actually present, its description, row count and FOB total is recorded in `outputs/fuel_code_map.csv`.
+
+|pscc_version |years            | fuel_codes_max_annual| fuel_detail_rows|
+|:------------|:----------------|---------------------:|----------------:|
+|PSCC2015     |2019; 2020       |                    74|             3800|
+|PSCC2019     |2021; 2022; 2023 |                    74|             6102|
+|PSCC2022     |2024; 2025; 2026 |                    70|             6243|
+
+### Annual import totals and fuel share
+
+| year| months| fob_billions| fuel_billions| nonfuel_billions| fuel_share_pct|
+|----:|------:|------------:|-------------:|----------------:|--------------:|
+| 2019|     12|       111.59|         13.42|            98.17|           12.0|
+| 2020|     12|        89.81|          7.67|            82.15|            8.5|
+| 2021|     12|       116.89|         13.67|           103.21|           11.7|
+| 2022|     12|       137.22|         23.86|           113.36|           17.4|
+| 2023|     12|       126.21|         20.16|           106.05|           16.0|
+| 2024|     12|       127.60|         19.11|           108.48|           15.0|
+| 2025|     12|       134.20|         16.76|           117.44|           12.5|
+| 2026|     10|       139.09|         19.26|           119.83|           13.8|
+
+Fuel share moves plausibly with oil prices: dip in 2020, rise in 2022–2024, easing in 2025. Classification switch years (2020→2021, 2023→2024) do not show an implausible discrete jump.
+
+## 2. IMF PortWatch port activity
+
+### Combined file checks
+
+|metric                             |value      |
+|:----------------------------------|:----------|
+|combined_rows                      |75634      |
+|n_ports                            |26         |
+|n_dates                            |2909       |
+|min_date                           |2019-01-01 |
+|max_date                           |2026-12-18 |
+|duplicate_port_date_rows           |0          |
+|duplicate_port_date_ge1            |0          |
+|unbalanced_port_dates              |0          |
+|negative_value_cells               |0          |
+|na_value_cells                     |0          |
+|import_component_mismatch_rows     |6723       |
+|import_component_max_abs_diff_tons |4          |
+
+The combined file is balanced: 26 ports × 2,909 days from 2019-01-01 to 2026-12-18, no missing dates, no duplicates, no negative or NA values. `import` differs from the sum of its category components by at most 4 tons on some days, consistent with independent rounding; the clean total uses `import`.
+
+### Per-port file cross-check
+
+|direction | files_checked| exact_matching_files| mismatched_files|
+|:---------|-------------:|--------------------:|----------------:|
+|arrivals  |            26|                   25|                1|
+|incoming  |            26|                   25|                1|
+
+**Issue found:** the two Balayan per-port files (`arrivals-of-ships/balayan-arrivals-of-ships.csv` and `incoming-shipment/balayan-incoming-shipment.csv`) are byte-identical to the Masao files (same MD5) and contain Masao's values, not Balayan's. Details:
+
+|file                                            |md5                              |
+|:-----------------------------------------------|:--------------------------------|
+|arrivals-of-ships/balayan-arrivals-of-ships.csv |2544766624f499858f2fa9209dc7ff4c |
+|arrivals-of-ships/masao-arrivals-of-ships.csv   |2544766624f499858f2fa9209dc7ff4c |
+|incoming-shipment/balayan-incoming-shipment.csv |6e26931b0f5ef2762f2a4639dd978b36 |
+|incoming-shipment/masao-incoming-shipment.csv   |6e26931b0f5ef2762f2a4639dd978b36 |
+
+Affected rows from the per-port cross-check:
+
+|direction |slug    |portid   |portname | file_rows| combined_rows| merged_rows| matched_rows| mismatched_rows|
+|:---------|:-------|:--------|:--------|---------:|-------------:|-----------:|------------:|---------------:|
+|arrivals  |balayan |port2210 |Balayan  |      2909|          2909|        2909|         2116|             793|
+|incoming  |balayan |port2210 |Balayan  |      2909|          2909|        2909|         2478|             431|
+
+The other 25 per-port file pairs match the combined file exactly for all 2,909 days. **Resolution:** use the combined HDX file for all 26 ports, including Balayan. Re-download Balayan's per-port files only if per-port detail is needed; the primary aggregate is unaffected because it comes from the combined file.
+
+### Port list (all 26 ports included)
+
+|portid   |portname                              | total_import_tons| total_portcalls| zero_import_days| zero_calls_days|
+|:--------|:-------------------------------------|-----------------:|---------------:|----------------:|---------------:|
+|port694  |Manila                                |         284012663|           65136|                0|               0|
+|port125  |Batangas City                         |          54243304|           16056|              330|              43|
+|port1366 |Villanueva                            |          39298862|            2021|             2136|            1413|
+|port1232 |Subic Bay                             |          38185326|            7295|              757|             466|
+|port281  |Davao                                 |          30331916|           15567|              378|              16|
+|port224  |Cebu                                  |          22418447|           16842|              403|              18|
+|port2209 |Calaca                                |          17897096|            2599|             1961|            1200|
+|port202  |Cagayan de Oro                        |          12211973|            7572|             1523|             223|
+|port2055 |Iloilo                                |          11129888|            3485|             1915|             888|
+|port2384 |Pagbilao                              |          10926605|             221|             2729|            2689|
+|port488  |Iligan                                |           9541414|            2029|             2210|            1470|
+|port182  |Buco                                  |           8902410|            5952|             1418|             328|
+|port2207 |Isabel                                |           7610841|            1255|             2238|            1936|
+|port386  |General Santos                        |           6352814|            5975|             1546|             323|
+|port2395 |Bacolod                               |           4391337|            3518|             2107|             907|
+|port2208 |Amlan                                 |           1962375|             701|             2817|            2273|
+|port716  |Masao                                 |           1675386|             728|             2581|            2280|
+|fso152   |Philippines - Offshore Oil Terminal 1 |           1545422|              69|             2881|            2840|
+|port2210 |Balayan                               |           1336328|             210|             2799|            2708|
+|port1420 |Zamboanga                             |            585794|            1596|             2602|            1675|
+|port1056 |Puerto Princesa                       |            500202|            1044|             2775|            2104|
+|port520  |Jimenez, Ozamis                       |            191284|             636|             2812|            2310|
+|port797  |Nasipit Port                          |            158484|            1125|             2679|            1938|
+|port858  |Ormoc                                 |             87013|             804|             2817|            2191|
+|port1238 |Surigao City                          |             54443|             185|             2859|            2727|
+|port198  |Butuan City                           |                 0|             267|             2909|            2670|
+
+### Monthly coverage
+
+`port_monthly.csv` has 96 months (2019-01 to 2026-12). Only 2026-12 is partial: 18 of 31 days observed (data ends 2026-12-18). Mark or exclude this partial month when building the nowcast panel.
+
+## 3. Brent price control
+
+|metric                   |value   |
+|:------------------------|:-------|
+|fred_rows                |475     |
+|fred_first_month         |1987-05 |
+|fred_last_month          |2026-11 |
+|fred_expected_months     |475     |
+|fred_missing_months      |0       |
+|fred_duplicate_months    |0       |
+|fred_na_values           |0       |
+|eia_annual_rows          |39      |
+|eia_first_year           |1987    |
+|eia_last_year            |2025    |
+|overlap_years            |39      |
+|max_abs_annual_diff_usd  |0.2792  |
+|mean_abs_annual_diff_usd |0.0657  |
+
+FRED `MCOILBRENTEU` is complete from 1987-05 to 2026-11 with no gaps or duplicates. It ends in November 2026, so no partial-month observation enters the cleaned series. EIA annual values are within 0.28 USD of the annual mean of the FRED monthly series (mean absolute difference 0.07 USD across 39 overlapping years), confirming the series align. Macrotrends files remain raw provenance only; their partial 2026-12 value is not used.
+
+## 4. Open caveats before the panel freeze
+
+- **Published-total validation:** summed monthly detail has not been checked against official PSA published headline monthly totals (no reference series in repo; OpenStat API blocked). Add one external check if available.
+- **2026 is preliminary** through October; expect revisions.
+- **2026-12 is partial in PortWatch** (18 days).
+- **Balayan per-port files are mis-downloaded** (duplicate of Masao); combined file is canonical.
+- **PortWatch revisions** remain a stated exception to the real-time information rule in the brief.
+- **Fuel mapping** is chapter 27 only; broader definitions (for example fuel-related chemicals) are intentionally excluded.

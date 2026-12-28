@@ -1,0 +1,13 @@
+metric,value
+combined_rows,75634
+n_ports,26
+n_dates,2909
+min_date,2019-01-01
+max_date,2026-12-18
+duplicate_port_date_rows,0
+duplicate_port_date_ge1,0
+unbalanced_port_dates,0
+negative_value_cells,0
+na_value_cells,0
+import_component_mismatch_rows,6723
+import_component_max_abs_diff_tons,4
