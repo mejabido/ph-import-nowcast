@@ -92,4 +92,4 @@ site:data.imf.org "Import Price Index" Philippines
 
 ## Manifest
 
-Record exact download time and file hash in `data/raw/MANIFEST.md` when the first raw file saves. That sets the test-period cutoff.
+Record exact download time and file hash in `data/MANIFEST.md` when the first raw file saves. That sets the test-period cutoff.
