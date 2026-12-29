@@ -43,6 +43,15 @@ Provenance note: the timestamp came from the earliest saved raw file, `TABLE 7.1
 | `brent-crude-history/historical-chart-adjusted-for-inflation-brent-crude-history-1987-2026.csv` | Macrotrends | Brent price, inflation-adjusted monthly series, 1987–2026 (last point 2026-12-22) | https://www.macrotrends.net/ | 2026-12-28 00:38:08 PST (+0800) | USD per barrel | `1c058919ffdc3a878def14b6294f171c3c5b1eac99f877b4685f0a5ef6737ba8` |
 | `brent-crude-history/historical-chart-brent-crude-history-1987-2026.csv` | Macrotrends | Brent price, nominal monthly series, 1987–2026 (last point 2026-12-22) | https://www.macrotrends.net/ | 2026-12-28 00:37:03 PST (+0800) | USD per barrel | `8d982a82c3c801a45079757e347036285835e68cd01e5be8bece6d2e66236ace` |
 
+### PSA monthly merchandise trade release dates, 2019–2026
+
+Captured with a headful Chrome session on 2026-12-29 18:13–18:18 PST (+0800). Raw HTML snapshots and per-file URL, capture time, and SHA-256 are recorded in `ph-import-data/psa-monthly-releases/capture_index.csv` (SHA-256 `501d888eb561b9fdf1ff1f70498e5dbcf3ba18b6359500a148944dd4b9b62592`).
+
+| File | Source | Series / table | URL | Captured (PST, +0800) | Units | SHA-256 |
+|---|---|---|---|---|---|---|
+| `ph-import-data/psa-monthly-releases/listing/listing_page_000.html`–`listing_page_009.html` (10 files) | PSA | Listing cards for monthly International Merchandise Trade / Highlights releases, pages 0–9 | https://psa.gov.ph/statistics/export-import/monthly/index | 2026-12-29 18:13 PST (+0800) | Release title, date, link | See `capture_index.csv` |
+| `ph-import-data/psa-monthly-releases/detail/detail_*.html` (97 files) | PSA | Detail pages for releases dated 2019-01-01 to 2026-12-31 | https://psa.gov.ph/statistics/export-import/monthly/node/* | 2026-12-29 18:13–18:18 PST (+0800) | Release date, reference number, body | See `capture_index.csv` |
+
 ## Per-port PortWatch file appendix
 
 All files cover 2019-01-01 to 2026-12-18 (2,909 daily rows), one file per port. Fractional 7-day moving-average and prior-year values are included as published.
@@ -123,10 +132,11 @@ All files cover 2019-01-01 to 2026-12-18 (2,909 daily rows), one file per port. 
 - Brent primary price control is FRED `MCOILBRENTEU` (monthly, through 2026-11, no partial month); EIA annual `RBRTE` is used as a cross-check (differs from FRED annual mean by at most 0.28 USD across 1987–2025). Macrotrends files are retained for provenance only; their 2026-12-22 value is partial-month and not used.
 - Per-port PortWatch Balayan files (`arrivals-of-ships/balayan-arrivals-of-ships.csv`, `incoming-shipment/balayan-incoming-shipment.csv`) are byte-identical to the Masao files (same MD5) and do not match the combined Balayan rows. The combined HDX file is the canonical source for all 26 ports; see `outputs/qa_report.md`.
 - Annual release-date file is a manually saved Markdown capture of PSA annual highlights listings; timestamp in filename is 2026-12-28 15:33 PST (+0800). It covers annual reports and 2026 forum announcements only, not monthly Foreign Trade Statistics releases.
+- Monthly release dates come from saved PSA monthly listing and detail HTML (`ph-import-data/psa-monthly-releases/`). Plain HTTP and headless browsers received Cloudflare `403`; a normal headful Chrome session passed. No challenge was bypassed. The `<time datetime>` date part is used after cross-checking displayed date, weekday, and detail page. Seasonally adjusted IMTS releases are a separate stream and are not captured here.
 
 ## Pending inputs / checks
 
-- [ ] PSA monthly Foreign Trade Statistics release calendar (for monthly nowcast dates and leakage guard). Current annual release-date file does not cover monthly releases.
+- [x] PSA monthly Foreign Trade Statistics release dates, 2019–2026 (97 releases; 94 target reference months, 2019-01 to 2026-10). See `data/processed/ph-import-data/psa-monthly-releases/release_dates_monthly.csv`.
 - [x] PSA annual International Merchandise Trade Statistics release dates (2019–2026; annual highlights and 2026 forum announcements).
 - [x] Build monthly fuel-excluded target from import detail: PSCC chapter 27 only; bridge table in `outputs/fuel_code_map.csv`.
 - [ ] Validate summed import detail against published monthly total import series (pending: no published reference series in repo; OpenStat API blocked).

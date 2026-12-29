@@ -5,3 +5,4 @@ _dev/
 .DS_Store
 **/.DS_Store
 ._*
+data/raw/

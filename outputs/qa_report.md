@@ -19,6 +19,8 @@ Prepared: 2026-12-28. Scope: clean and date the raw inputs for the Philippine im
 | `data/processed/port-activity/port_daily_clean.csv` | 75,634 port × day rows: port calls, incoming shipment tons, and import category components |
 | `data/processed/port-activity/port_monthly.csv` | 96 months: all-port import tons, port calls, coverage flags |
 | `data/processed/brent-crude-history/brent_monthly.csv` | 475 months, 1987-05 to 2026-11: Brent USD/barrel |
+| `data/processed/ph-import-data/psa-monthly-releases/release_events.csv` | 97 PSA monthly trade release events, 2019-01-10 to 2026-12-29 |
+| `data/processed/ph-import-data/psa-monthly-releases/release_dates_monthly.csv` | 94 reference months, 2019-01 to 2026-10: first release disclosing monthly total imports |
 | `outputs/fuel_code_map.csv` | Chapter 27 codes seen in each PSCC vintage with row counts and FOB totals |
 
 ## 1. PSA imports (8 CSVs, 2019–Oct 2026)
@@ -38,7 +40,7 @@ Parsing handled BOM headers, embedded-newline headers, the two title rows and `Y
 
 **Checks:** no duplicate `year × month × commodity code × country code` rows; no negative FOB values; 94 expected months present with no gaps; 2026 covers January–October only (preliminary). Blank rows are trailing CSV padding, not data.
 
-**Units:** file title for 2026 reads `(VALUE IN US DOLLARS)`; values match published magnitudes in single US dollars. Units noted in `data/raw/MANIFEST.md` for all years.
+**Units:** file title for 2026 reads `(VALUE IN US DOLLARS)`; values match published magnitudes in single US dollars. Units noted in `data/MANIFEST.md` for all years.
 
 ### Fuel mapping (chapter 27 only)
 
@@ -166,7 +168,39 @@ The other 25 per-port file pairs match the combined file exactly for all 2,909 d
 
 FRED `MCOILBRENTEU` is complete from 1987-05 to 2026-11 with no gaps or duplicates. It ends in November 2026, so no partial-month observation enters the cleaned series. EIA annual values are within 0.28 USD of the annual mean of the FRED monthly series (mean absolute difference 0.07 USD across 39 overlapping years), confirming the series align. Macrotrends files remain raw provenance only; their partial 2026-12 value is not used.
 
-## 4. Open caveats before the panel freeze
+## 4. PSA monthly trade release dates
+
+Captured 10 listing pages and 97 detail pages from the PSA monthly export-import listing with a headful Chrome session. Listing and detail dates agree for every event; the detail page `<time datetime>` date part is used after cross-checking displayed date and weekday.
+
+|metric                          |value   |
+|:-------------------------------|:-------|
+|events                          |97      |
+|monthly_target_rows             |94      |
+|monthly_target_first            |2019-01 |
+|monthly_target_last             |2026-10 |
+|unique_reference_months         |97      |
+|weekday_mismatches              |0       |
+|listing_detail_disagreements    |0       |
+|releases_on_or_before_month_end |0       |
+|duplicate_reference_months      |0       |
+|min_lag_days                    |24      |
+|median_lag_days                 |39      |
+|max_lag_days                    |43      |
+
+Release series:
+
+|release_series | events|first_release_date |last_release_date |
+|:--------------|------:|:------------------|:-----------------|
+|Highlights     |     74|2019-01-10         |2025-01-24        |
+|IMTS           |     23|2025-02-28         |2026-12-29        |
+
+All 97 releases disclose monthly total imports, exports, and total external trade. Title variants are `Highlights of the Philippine Export and Import Statistics` (2019–2024) and `International Merchandise Trade Statistics of the Philippines` (2025–2026). Each reference month has exactly one combined release; `release_dates_monthly.csv` selects it as the earliest import-disclosing release. Every release falls after its reference month end; lag ranges from 24 to 43 days. The reference-date window also captures releases for November 2018–December 2018 and November 2026, which lie outside the 94-month target panel.
+
+A separate seasonally adjusted IMTS release stream exists at `/statistics/seasonally-adjusted-export-and-import`. It publishes adjusted values, not the unadjusted monthly total imports target, and is not included in `release_events.csv`.
+
+Rerun check on 2026-12-29: a second full capture to a temporary directory parsed to 97 events with 0 changed release dates, titles, reference numbers, flags, or monthly first-release dates. Accepted snapshot unchanged.
+
+## 5. Open caveats before the panel freeze
 
 - **Published-total validation:** summed monthly detail has not been checked against official PSA published headline monthly totals (no reference series in repo; OpenStat API blocked). Add one external check if available.
 - **2026 is preliminary** through October; expect revisions.

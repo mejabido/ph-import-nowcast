@@ -23,7 +23,7 @@ Package dependencies and any lockfile will be added as the analysis scripts are 
 
 ## Usage
 
-No analysis pipeline yet. Future scripts will live in `R/` and run from the project root. Raw downloads will be logged in `data/raw/MANIFEST.md`.
+No analysis pipeline yet. Future scripts will live in `R/` and run from the project root. Raw downloads will be logged in `data/MANIFEST.md`.
 
 ## Demo
 
