@@ -21,6 +21,8 @@ port_monthly <- fread("data/processed/port-activity/port_monthly.csv")
 brent_monthly <- fread("data/processed/brent-crude-history/brent_monthly.csv")
 release_events <- fread("data/processed/ph-import-data/psa-monthly-releases/release_events.csv")
 release_monthly <- fread("data/processed/ph-import-data/psa-monthly-releases/release_dates_monthly.csv")
+panel_checks <- fread("outputs/qa/panel_checks.csv")
+panel_vals <- setNames(panel_checks$value, panel_checks$metric)
 
 md_table <- function(x) {
   paste(knitr::kable(x, format = "pipe"), collapse = "\n")
@@ -119,7 +121,7 @@ release_checks <- data.table(
 report <- c(
   "# Data-cleaning QA report",
   "",
-  "Prepared: 2026-12-28. Scope: clean and date the raw inputs for the Philippine import nowcast (Sprint 1 work item, 30 Dec – 2 Jan). The monthly nowcast panel is built later.",
+  "Prepared: 2026-12-28; updated 2026-12-31 after building the monthly panel. Scope: clean and date the raw inputs for the Philippine import nowcast (Sprint 1 work item, 30 Dec – 2 Jan), then build and check `data/processed/panel.csv`.",
   "",
   "## Locked decisions",
   "",
@@ -141,6 +143,7 @@ report <- c(
   "| `data/processed/ph-import-data/psa-monthly-releases/release_events.csv` | 97 PSA monthly trade release events, 2019-01-10 to 2026-12-29 |",
   "| `data/processed/ph-import-data/psa-monthly-releases/release_dates_monthly.csv` | 94 reference months, 2019-01 to 2026-10: first release disclosing monthly total imports |",
   "| `outputs/fuel_code_map.csv` | Chapter 27 codes seen in each PSCC vintage with row counts and FOB totals |",
+  "| `data/processed/panel.csv` | 82 target months, 2020-01 to 2026-10: keys, targets, lagged imports, Brent, port activity, and flags |",
   "",
   "## 1. PSA imports (8 CSVs, 2019–Oct 2026)",
   "",
@@ -220,9 +223,25 @@ report <- c(
   "",
   "Rerun check on 2026-12-29: a second full capture to a temporary directory parsed to 97 events with 0 changed release dates, titles, reference numbers, flags, or monthly first-release dates. Accepted snapshot unchanged.",
   "",
-  "## 5. Open caveats before the panel freeze",
+  "## 5. Monthly nowcast panel",
+  "",
+  "`R/05_build_panel.R` builds `data/processed/panel.csv` from processed imports, fuel totals, the PSA monthly release calendar, port monthly activity, and Brent. One row per target month `m` covers `2020-01` to `2026-10` (82 rows). Keys are `target_month`, `release_date`, `nowcast_date = release_date(m) - 1 day`, and `release_lag_days`. Timing checks join on actual release dates and assert that the last month published by each nowcast date equals `m-1`; leakage and ordering violations are zero.",
+  "",
+  md_table(panel_checks),
+  "",
+  sprintf("`complete_inputs` is true for %s of %s target months; incomplete month(s): %s. The test window has %s months; excluded test months under `is_test_window & complete_inputs`: %s, leaving %s common evaluation months.",
+          panel_vals[["complete_inputs_true"]], panel_vals[["panel_rows"]],
+          panel_vals[["incomplete_target_months"]],
+          panel_vals[["test_window_months"]],
+          panel_vals[["excluded_test_window_months"]],
+          panel_vals[["common_evaluation_months"]]),
+  "",
+  "The `2020-01` row has `complete_inputs = FALSE` because lagged log and simple YoY growth for `2019-12` require `2018-12`, outside imports and port coverage starting `2019-01`. Missing values are not imputed or zero-filled. The test window is unaffected.",
+  "",
+  "## 6. Open caveats before the panel freeze",
   "",
   "- **Published-total validation:** summed monthly detail has not been checked against official PSA published headline monthly totals (no reference series in repo; OpenStat API blocked). Add one external check if available.",
+  "- **First panel month incomplete:** `2020-01` lacks lagged YoY growth inputs because source coverage starts `2019-01`; training rows start `2020-02` without imputation.",
   "- **2026 is preliminary** through October; expect revisions.",
   "- **2026-12 is partial in PortWatch** (18 days).",
   "- **Balayan per-port files are mis-downloaded** (duplicate of Masao); combined file is canonical.",

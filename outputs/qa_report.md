@@ -1,6 +1,6 @@
 # Data-cleaning QA report
 
-Prepared: 2026-12-28. Scope: clean and date the raw inputs for the Philippine import nowcast (Sprint 1 work item, 30 Dec – 2 Jan). The monthly nowcast panel is built later.
+Prepared: 2026-12-28; updated 2026-12-31 after building the monthly panel. Scope: clean and date the raw inputs for the Philippine import nowcast (Sprint 1 work item, 30 Dec – 2 Jan), then build and check `data/processed/panel.csv`.
 
 ## Locked decisions
 
@@ -22,6 +22,7 @@ Prepared: 2026-12-28. Scope: clean and date the raw inputs for the Philippine im
 | `data/processed/ph-import-data/psa-monthly-releases/release_events.csv` | 97 PSA monthly trade release events, 2019-01-10 to 2026-12-29 |
 | `data/processed/ph-import-data/psa-monthly-releases/release_dates_monthly.csv` | 94 reference months, 2019-01 to 2026-10: first release disclosing monthly total imports |
 | `outputs/fuel_code_map.csv` | Chapter 27 codes seen in each PSCC vintage with row counts and FOB totals |
+| `data/processed/panel.csv` | 82 target months, 2020-01 to 2026-10: keys, targets, lagged imports, Brent, port activity, and flags |
 
 ## 1. PSA imports (8 CSVs, 2019–Oct 2026)
 
@@ -200,9 +201,48 @@ A separate seasonally adjusted IMTS release stream exists at `/statistics/season
 
 Rerun check on 2026-12-29: a second full capture to a temporary directory parsed to 97 events with 0 changed release dates, titles, reference numbers, flags, or monthly first-release dates. Accepted snapshot unchanged.
 
-## 5. Open caveats before the panel freeze
+## 5. Monthly nowcast panel
+
+`R/05_build_panel.R` builds `data/processed/panel.csv` from processed imports, fuel totals, the PSA monthly release calendar, port monthly activity, and Brent. One row per target month `m` covers `2020-01` to `2026-10` (82 rows). Keys are `target_month`, `release_date`, `nowcast_date = release_date(m) - 1 day`, and `release_lag_days`. Timing checks join on actual release dates and assert that the last month published by each nowcast date equals `m-1`; leakage and ordering violations are zero.
+
+|metric                                           |value      |
+|:------------------------------------------------|:----------|
+|panel_rows                                       |82         |
+|first_target_month                               |2020-01    |
+|last_target_month                                |2026-10    |
+|missing_months                                   |0          |
+|duplicate_target_months                          |0          |
+|duplicate_panel_rows                             |0          |
+|min_release_date                                 |2020-03-10 |
+|max_release_date                                 |2026-11-27 |
+|min_nowcast_date                                 |2020-03-09 |
+|max_nowcast_date                                 |2026-11-26 |
+|release_date_order_violations                    |0          |
+|timing_violations_nowcast_on_or_before_month_end |0          |
+|timing_violations_nowcast_on_or_after_release    |0          |
+|timing_violations_lagged_release_after_nowcast   |0          |
+|last_published_month_violations                  |0          |
+|test_window_months                               |24         |
+|test_window_first                                |2024-11    |
+|test_window_last                                 |2026-10    |
+|complete_inputs_true                             |81         |
+|complete_inputs_false                            |1          |
+|incomplete_target_months                         |2020-01    |
+|common_evaluation_months                         |24         |
+|excluded_test_window_months                      |none       |
+|min_port_coverage_ports                          |26         |
+|incomplete_port_months_in_panel                  |0          |
+|non_26_port_months_in_panel                      |0          |
+|core_input_na_cells                              |0          |
+
+`complete_inputs` is true for 81 of 82 target months; incomplete month(s): 2020-01. The test window has 24 months; excluded test months under `is_test_window & complete_inputs`: none, leaving 24 common evaluation months.
+
+The `2020-01` row has `complete_inputs = FALSE` because lagged log and simple YoY growth for `2019-12` require `2018-12`, outside imports and port coverage starting `2019-01`. Missing values are not imputed or zero-filled. The test window is unaffected.
+
+## 6. Open caveats before the panel freeze
 
 - **Published-total validation:** summed monthly detail has not been checked against official PSA published headline monthly totals (no reference series in repo; OpenStat API blocked). Add one external check if available.
+- **First panel month incomplete:** `2020-01` lacks lagged YoY growth inputs because source coverage starts `2019-01`; training rows start `2020-02` without imputation.
 - **2026 is preliminary** through October; expect revisions.
 - **2026-12 is partial in PortWatch** (18 days).
 - **Balayan per-port files are mis-downloaded** (duplicate of Masao); combined file is canonical.
