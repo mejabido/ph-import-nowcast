@@ -38,7 +38,7 @@ Inputs are [PSA monthly trade statistics](https://psa.gov.ph/statistics/export-i
 
 ## Status
 
-Work in progress as of 2026-12-31: raw inputs have been acquired and cleaned, and the monthly nowcast panel has been built with QA checks. Figures, pre-registration, Models A–C, and results are planned; no models or results yet. See Architecture and Data Flow and Project Structure for the current-versus-planned inventory. The first-download anchor is recorded in `data/MANIFEST.md`.
+Work in progress as of 2026-12-31: raw inputs have been acquired and cleaned, the monthly nowcast panel has been built with QA checks, the imports/port figures and `outputs/data_quality_note.md` exist. Pre-registration, Models A–C, and results are planned; no models or results yet. See Architecture and Data Flow and Project Structure for the current-versus-planned inventory. The first-download anchor is recorded in `data/MANIFEST.md`.
 
 ## Models
 
@@ -91,7 +91,7 @@ data/raw/ (PSA imports, PortWatch, Brent, saved PSA HTML)
   -> scripts/psa_release_dates/capture.mjs + parse.py -> data/processed/ph-import-data/psa-monthly-releases/release_events.csv, release_dates_monthly.csv
   -> R/05_build_panel.R -> data/processed/panel.csv, outputs/qa/panel_checks.csv
   -> R/04_qa_report.R -> outputs/qa_report.md, outputs/qa/*.csv
-  -> planned R/06_plot_imports_port.R -> outputs/figures/*.png
+  -> R/06_plot_imports_port.R -> outputs/figures/*.png
   -> planned models A-C -> model report
 ```
 
@@ -123,7 +123,7 @@ data/raw/ (PSA imports, PortWatch, Brent, saved PSA HTML)
 
 ## Installation
 
-Prerequisites: R 4.6.2 with `data.table`, `lubridate`, and `knitr`; planned figures add `ggplot2` 4.0.5. Python 3.15.3 (standard library only). Node.js 26.15.0, using its built-in WebSocket for Chrome DevTools Protocol (CDP) capture. A headful Chrome/Chromium session is required: PSA returns Cloudflare 403 to plain HTTP and headless Chrome, so capture runs in a normal browser session and does not bypass the challenge. No credentials are needed. `.tool-versions` records toolchain versions; R dependencies are not locked yet, so add `renv.lock` before freezing models.
+Prerequisites: R 4.6.2 with `data.table`, `lubridate`, `knitr`, and `ggplot2` 4.0.5. Python 3.15.3 (standard library only). Node.js 26.15.0, using its built-in WebSocket for Chrome DevTools Protocol (CDP) capture. A headful Chrome/Chromium session is required: PSA returns Cloudflare 403 to plain HTTP and headless Chrome, so capture runs in a normal browser session and does not bypass the challenge. No credentials are needed. `.tool-versions` records toolchain versions; R dependencies are not locked yet, so add `renv.lock` before freezing models.
 
 Clone the repository:
 
@@ -134,7 +134,7 @@ cd ph-import-nowcast
 
 ## Usage
 
-Run scripts from the project root. Existing cleaning, panel, and QA scripts, in order:
+Run scripts from the project root. Existing cleaning, panel, QA, and figure scripts, in order:
 
 ```sh
 Rscript R/01_clean_imports.R
@@ -142,6 +142,7 @@ Rscript R/02_clean_portwatch.R
 Rscript R/03_clean_brent.R
 Rscript R/05_build_panel.R
 Rscript R/04_qa_report.R
+Rscript R/06_plot_imports_port.R
 ```
 
 Rebuild the monthly PSA release calendar from captured HTML:
@@ -151,21 +152,21 @@ node scripts/psa_release_dates/capture.mjs
 python3 scripts/psa_release_dates/parse.py
 ```
 
-Planned pipeline: `Rscript R/06_plot_imports_port.R` writes figures to `outputs/figures/`; planned model scripts write `outputs/sprint2_report.md` (second work sprint report). No analysis pipeline exists yet beyond cleaning, panel construction, and QA.
+Planned model scripts write `outputs/sprint2_report.md` (second work sprint report). The cleaned-data pipeline ends at `outputs/qa_report.md`, `data/processed/panel.csv`, and `outputs/figures/*.png`.
 
 ## Demo
 
-No runnable demo yet. Current inspectable outputs are `outputs/qa_report.md` and `data/processed/panel.csv`. Planned figures and the model report are listed under Usage.
+No runnable demo yet. Current inspectable outputs are `outputs/qa_report.md`, `outputs/data_quality_note.md`, `data/processed/panel.csv`, and `outputs/figures/*.png`. Planned pre-registration and model report are listed under Usage.
 
 ## Project Structure
 
-- `R/` — cleaning, panel, and QA scripts; planned plot and model scripts.
+- `R/` — cleaning, panel, QA, and figure scripts; planned model scripts.
 - `scripts/` — `psa_release_dates/` capture and parse scripts; planned `fetch_raw.sh` verification script.
 - `data/MANIFEST.md` — tracked raw download log, provenance, timestamps, units, and hashes.
 - `data/raw/` — gitignored raw downloads and saved HTML snapshots.
 - `data/processed/` — cleaned source tables under `ph-import-data/`, `port-activity/`, and `brent-crude-history/`, plus `panel.csv`.
 - `data/search-strings.md` — raw data search queries.
-- `outputs/` — `qa_report.md`, `fuel_code_map.csv`, and `qa/` checks; planned figures, pre-registration, and model report.
+- `outputs/` — `qa_report.md`, `data_quality_note.md`, `fuel_code_map.csv`, `qa/` checks, and `figures/`; planned pre-registration and model report.
 - `LICENSE` — MIT license text.
 
 ## License
