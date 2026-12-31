@@ -8,6 +8,8 @@ data/processed/ph-import-data/psa-monthly-releases/:
 - release_events.csv: every captured monthly release event.
 - release_dates_monthly.csv: earliest release disclosing monthly total imports
   for each reference month, 2019-01 through 2026-10.
+- headline_imports_monthly.csv: first-release headline total imports in USD
+  parsed from each target month's earliest import-disclosing release body.
 """
 
 from __future__ import annotations
@@ -57,6 +59,17 @@ MONTHS = {
 }
 TARGET_START = "2019-01"
 TARGET_END = "2026-10"
+
+IMPORTS_AMOUNT_RE = re.compile(
+    r"(?:USD\s*|\$)\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(billion|million)",
+    re.I,
+)
+HEADLINE_SECTION_RE = re.compile(
+    r"(?:total imported goods|total value of imported goods)"
+    r".{0,240}?(?:amounted to|valued at|reached)\s*"
+    r"(?:USD\s*|\$)\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(billion|million)",
+    re.I,
+)
 
 
 def rel_path(path: Path) -> str:
@@ -131,6 +144,52 @@ def parse_detail(node_id: str) -> dict:
     }
 
 
+def extract_headline_imports(body_text: str) -> dict | None:
+    """Extract the release's headline total import value in USD.
+
+    Two layouts exist in the captured PSA releases:
+    - 2019 and early 2020 Highlights pages: "USD X billion ... were imported
+      goods" in the opening trade summary.
+    - February 2020 onward (Highlights and IMTS): the "C. IMPORTS" section
+      states "total imported goods ... amounted to USD X billion".
+    """
+    section_idx = body_text.find("C. IMPORTS")
+    if section_idx >= 0:
+        section = body_text[section_idx : section_idx + 1400]
+        m = HEADLINE_SECTION_RE.search(section)
+        method = "imports_section_sentence"
+        if m:
+            value = _amount_to_usd(m.group(1), m.group(2))
+            return {
+                "headline_fob_usd": value,
+                "extraction_method": method,
+                "extraction_evidence": m.group(0).strip(),
+            }
+
+    phrase_idx = body_text.lower().find("were imported goods")
+    if phrase_idx >= 0:
+        prefix = body_text[max(0, phrase_idx - 200) : phrase_idx]
+        amounts = list(IMPORTS_AMOUNT_RE.finditer(prefix))
+        if amounts:
+            m = amounts[-1]
+            return {
+                "headline_fob_usd": _amount_to_usd(m.group(1), m.group(2)),
+                "extraction_method": "trade_summary_sentence",
+                "extraction_evidence": (
+                    prefix[m.start() :] + "were imported goods"
+                ).strip(),
+            }
+
+    return None
+
+
+def _amount_to_usd(number_text: str, unit: str) -> int:
+    value = float(number_text.replace(",", ""))
+    if unit.lower() == "million":
+        value /= 1000.0
+    return int(round(value * 1e9))
+
+
 def displayed_date_matches(iso_date: str, displayed: str) -> bool:
     try:
         expected = date.fromisoformat(iso_date)
@@ -183,6 +242,7 @@ def main() -> None:
         by_node.setdefault(row["node_id"], row)
 
     events = []
+    headlines_by_node = {}
     for node_id, lrow in by_node.items():
         detail_path = RAW_DIR / "detail" / f"detail_{node_id}.html"
         if not detail_path.exists():
@@ -191,6 +251,7 @@ def main() -> None:
         title = d["detail_title"] or lrow["listing_title"]
         release_date = d["detail_date"] or lrow["listing_date"]
         body_l = d["body_text"].lower()
+        headlines_by_node[node_id] = extract_headline_imports(d["body_text"])
         # Combined highlights/IMTS releases disclose these aggregates. Keep the
         # flags explicit so revisions or other release streams can be tagged.
         has_imports = "total imports" in body_l
@@ -306,11 +367,58 @@ def main() -> None:
                 }
             )
 
+    headline_fields = [
+        "reference_month",
+        "headline_fob_usd",
+        "extraction_method",
+        "release_date",
+        "node_id",
+        "reference_no",
+        "release_series",
+        "release_title",
+        "url",
+        "detail_file",
+    ]
+    missing_headlines = []
+    with (OUT_DIR / "headline_imports_monthly.csv").open(
+        "w", newline="", encoding="utf-8"
+    ) as f:
+        w = csv.DictWriter(f, fieldnames=headline_fields)
+        w.writeheader()
+        for ref in target_months:
+            ev = first_by_month.get(ref)
+            if not ev:
+                continue
+            headline = headlines_by_node.get(ev["node_id"])
+            if not headline:
+                missing_headlines.append(ref)
+                continue
+            w.writerow(
+                {
+                    "reference_month": ref,
+                    "headline_fob_usd": headline["headline_fob_usd"],
+                    "extraction_method": headline["extraction_method"],
+                    "release_date": ev["release_date"],
+                    "node_id": ev["node_id"],
+                    "reference_no": ev["reference_no"],
+                    "release_series": ev["release_series"],
+                    "release_title": ev["title"],
+                    "url": ev["url"],
+                    "detail_file": ev["detail_file"],
+                }
+            )
+
+    if missing_headlines:
+        raise SystemExit(
+            "Missing headline import value for: " + ", ".join(missing_headlines)
+        )
+
     print(f"Events: {len(events)}")
     print(f"Months with imports release: {len(first_by_month)}")
     print(f"Target months covered: {sum(m in first_by_month for m in target_months)}/{len(target_months)}")
     print(f"Wrote {OUT_DIR / 'release_events.csv'}")
     print(f"Wrote {OUT_DIR / 'release_dates_monthly.csv'}")
+    print(f"Wrote {OUT_DIR / 'headline_imports_monthly.csv'}")
 
 
 if __name__ == "__main__":
