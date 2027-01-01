@@ -1,6 +1,6 @@
 # Data-cleaning QA report
 
-Prepared: 2026-12-28. Scope: clean and date the raw inputs for the Philippine import nowcast (Sprint 1 work item, 30 Dec – 2 Jan). The monthly nowcast panel is built later.
+Prepared: 2026-12-28; updated 2027-01-01 after target reconciliation review fixes. Scope: clean and date the raw inputs for the Philippine import nowcast (Sprint 1 work item, 30 Dec – 2 Jan), then build and check `data/processed/panel.csv`.
 
 ## Locked decisions
 
@@ -21,7 +21,10 @@ Prepared: 2026-12-28. Scope: clean and date the raw inputs for the Philippine im
 | `data/processed/brent-crude-history/brent_monthly.csv` | 475 months, 1987-05 to 2026-11: Brent USD/barrel |
 | `data/processed/ph-import-data/psa-monthly-releases/release_events.csv` | 97 PSA monthly trade release events, 2019-01-10 to 2026-12-29 |
 | `data/processed/ph-import-data/psa-monthly-releases/release_dates_monthly.csv` | 94 reference months, 2019-01 to 2026-10: first release disclosing monthly total imports |
+| `data/processed/ph-import-data/psa-monthly-releases/headline_imports_monthly.csv` | 94 months, 2019-01 to 2026-10: first-release headline total imports in USD |
+| `data/processed/ph-import-data/psa-monthly-releases/headline_imports_latest_monthly.csv` | 94 months, 2019-01 to 2026-10: latest captured published total imports in USD (diagnostic reference) |
 | `outputs/fuel_code_map.csv` | Chapter 27 codes seen in each PSCC vintage with row counts and FOB totals |
+| `data/processed/panel.csv` | 82 target months, 2020-01 to 2026-10: keys, targets, lagged imports, Brent, port activity, and flags |
 
 ## 1. PSA imports (8 CSVs, 2019–Oct 2026)
 
@@ -200,9 +203,132 @@ A separate seasonally adjusted IMTS release stream exists at `/statistics/season
 
 Rerun check on 2026-12-29: a second full capture to a temporary directory parsed to 97 events with 0 changed release dates, titles, reference numbers, flags, or monthly first-release dates. Accepted snapshot unchanged.
 
-## 5. Open caveats before the panel freeze
+## 5. Monthly nowcast panel
 
-- **Published-total validation:** summed monthly detail has not been checked against official PSA published headline monthly totals (no reference series in repo; OpenStat API blocked). Add one external check if available.
+`R/05_build_panel.R` builds `data/processed/panel.csv` from processed imports, fuel totals, the PSA monthly release calendar, port monthly activity, and Brent. One row per target month `m` covers `2020-01` to `2026-10` (82 rows). Keys are `target_month`, `release_date`, `nowcast_date = release_date(m) - 1 day`, and `release_lag_days`. Timing checks join on actual release dates and assert that the last month published by each nowcast date equals `m-1`; leakage and ordering violations are zero.
+
+|metric                                           |value      |
+|:------------------------------------------------|:----------|
+|panel_rows                                       |82         |
+|first_target_month                               |2020-01    |
+|last_target_month                                |2026-10    |
+|missing_months                                   |0          |
+|duplicate_target_months                          |0          |
+|duplicate_panel_rows                             |0          |
+|min_release_date                                 |2020-03-10 |
+|max_release_date                                 |2026-11-27 |
+|min_nowcast_date                                 |2020-03-09 |
+|max_nowcast_date                                 |2026-11-26 |
+|release_date_order_violations                    |0          |
+|timing_violations_nowcast_on_or_before_month_end |0          |
+|timing_violations_nowcast_on_or_after_release    |0          |
+|timing_violations_lagged_release_after_nowcast   |0          |
+|last_published_month_violations                  |0          |
+|test_window_months                               |24         |
+|test_window_first                                |2024-11    |
+|test_window_last                                 |2026-10    |
+|complete_inputs_true                             |81         |
+|complete_inputs_false                            |1          |
+|incomplete_target_months                         |2020-01    |
+|common_evaluation_months                         |24         |
+|excluded_test_window_months                      |none       |
+|min_port_coverage_ports                          |26         |
+|incomplete_port_months_in_panel                  |0          |
+|non_26_port_months_in_panel                      |0          |
+|core_input_na_cells                              |0          |
+
+`complete_inputs` is true for 81 of 82 target months; incomplete month(s): 2020-01. The test window has 24 months; excluded test months under `is_test_window & complete_inputs`: none, leaving 24 common evaluation months.
+
+The `2020-01` row has `complete_inputs = FALSE` because lagged log and simple YoY growth for `2019-12` require `2018-12`, outside imports and port coverage starting `2019-01`. Missing values are not imputed or zero-filled. The test window is unaffected.
+
+## 6. Target reconciliation
+
+`R/07_reconcile_target.R` compares latest-vintage summed monthly import detail (`imports_monthly.csv`) against two PSA total-import references. The locked gate uses first-release headline totals (`headline_imports_monthly.csv`) and a fixed 0.5% absolute relative tolerance with identical month coverage. The separate diagnostic uses the latest captured published total imports per month (`headline_imports_latest_monthly.csv`); it does not replace the locked gate.
+
+**Locked first-release gate:** `fail_flagged` (22 of 94 overlapping months pass; gate reason: 72 of 94 overlapping months exceed 0.5% tolerance). `difference_usd = headline_fob_usd - summed_detail_fob_usd`, so a negative value means summed detail exceeds the published headline; `relative_diff_pct` divides by summed detail. At least one gate status other than `pass` exits non-zero after writing outputs.
+
+|metric                          |value                                                                           |
+|:-------------------------------|:-------------------------------------------------------------------------------|
+|gate_status                     |fail_flagged                                                                    |
+|gate_tolerance_pct              |0.5                                                                             |
+|gate_reason                     |72 of 94 overlapping months exceed 0.5% tolerance                               |
+|detail_file                     |data/processed/ph-import-data/imports_monthly.csv                               |
+|reference_file                  |data/processed/ph-import-data/psa-monthly-releases/headline_imports_monthly.csv |
+|detail_vintage                  |latest-vintage processed PSA detail (imports_monthly.csv)                       |
+|reference_vintage               |first-release headline totals from captured release HTML                        |
+|comparison_basis                |latest-vintage detail vs first-release headline; mixed vintage                  |
+|detail_months                   |94                                                                              |
+|reference_months                |94                                                                              |
+|overlapping_months              |94                                                                              |
+|detail_months_without_reference |0                                                                               |
+|reference_months_without_detail |0                                                                               |
+|passing_months                  |22                                                                              |
+|failing_months                  |72                                                                              |
+|max_abs_relative_diff_pct       |11.4669                                                                         |
+|worst_month                     |2020-03                                                                         |
+|median_relative_diff_pct        |-2.9659                                                                         |
+|panel_overlapping_months        |82                                                                              |
+|panel_failing_months            |61                                                                              |
+|panel_max_abs_relative_diff_pct |11.4669                                                                         |
+
+Month-level gate results by year:
+
+|year | months| passing| failing| max_abs_relative_diff_pct| median_relative_diff_pct|
+|:----|------:|-------:|-------:|-------------------------:|------------------------:|
+|2019 |     12|       1|      11|                    6.9563|                  -4.0261|
+|2020 |     12|       1|      11|                   11.4669|                  -4.6526|
+|2021 |     12|       1|      11|                    6.1107|                  -3.6782|
+|2022 |     12|       5|       7|                    4.9102|                  -0.3050|
+|2023 |     12|       5|       7|                    3.2669|                  -0.8124|
+|2024 |     12|       8|       4|                    2.8105|                  -0.3631|
+|2025 |     12|       0|      12|                    5.0669|                  -3.9984|
+|2026 |     10|       1|       9|                    4.9240|                  -3.4978|
+
+**Latest-total diagnostic:** `fail_flagged` (53 of 94 overlapping months pass; reason: 41 of 94 overlapping months exceed 0.5% tolerance). This mixed-vintage check is diagnostic only and does not close the locked gate.
+
+|metric                          |value                                                                                          |
+|:-------------------------------|:----------------------------------------------------------------------------------------------|
+|diagnostic_status               |fail_flagged                                                                                   |
+|diagnostic_tolerance_pct        |0.5                                                                                            |
+|diagnostic_reason               |41 of 94 overlapping months exceed 0.5% tolerance                                              |
+|detail_file                     |data/processed/ph-import-data/imports_monthly.csv                                              |
+|reference_file                  |data/processed/ph-import-data/psa-monthly-releases/headline_imports_latest_monthly.csv         |
+|detail_vintage                  |latest-vintage processed PSA detail (imports_monthly.csv)                                      |
+|reference_vintage               |latest captured published total imports across release HTML                                    |
+|comparison_basis                |latest-vintage detail vs latest captured published total; diagnostic only, not the locked gate |
+|detail_months                   |94                                                                                             |
+|reference_months                |94                                                                                             |
+|overlapping_months              |94                                                                                             |
+|detail_months_without_reference |0                                                                                              |
+|reference_months_without_detail |0                                                                                              |
+|passing_months                  |53                                                                                             |
+|failing_months                  |41                                                                                             |
+|max_abs_relative_diff_pct       |11.4669                                                                                        |
+|worst_month                     |2020-03                                                                                        |
+|median_relative_diff_pct        |-0.0314                                                                                        |
+|panel_overlapping_months        |82                                                                                             |
+|panel_failing_months            |30                                                                                             |
+|panel_max_abs_relative_diff_pct |11.4669                                                                                        |
+
+Month-level diagnostic results by year:
+
+|year | months| passing| failing| max_abs_relative_diff_pct| median_relative_diff_pct|
+|:----|------:|-------:|-------:|-------------------------:|------------------------:|
+|2019 |     12|       1|      11|                    6.9563|                  -4.0261|
+|2020 |     12|       1|      11|                   11.4669|                  -4.6526|
+|2021 |     12|       1|      11|                    6.1107|                  -3.6782|
+|2022 |     12|       9|       3|                    4.8669|                  -0.0039|
+|2023 |     12|      12|       0|                    0.0438|                  -0.0022|
+|2024 |     12|      12|       0|                    0.0430|                  -0.0019|
+|2025 |     12|      11|       1|                    4.5309|                   0.0060|
+|2026 |     10|       6|       4|                    4.2946|                  -0.0253|
+
+The comparison basis is mixed vintage: detail comes from the latest downloaded OpenStat yearly files, while the gate reference comes from first-release release pages. Revision and scope differences can exceed 0.5%, so a `fail_flagged` gate result can reflect vintage mismatch rather than an invalid target series. The latest-total diagnostic partly isolates this by using revised total-import levels restated in later captured releases, but older releases do not restate prior-year levels and recent months are not fully re-published in captured pages.
+
+## 7. Open caveats before the panel freeze
+
+- **Target validation:** the locked first-release reconciliation gate is `fail_flagged`, so the summed-detail target remains unvalidated and the panel is not frozen. The latest-total diagnostic is `fail_flagged` (53 of 94 months pass) and is diagnostic only; it cannot by itself close the gate.
+- **First panel month incomplete:** `2020-01` lacks lagged YoY growth inputs because source coverage starts `2019-01`; training rows start `2020-02` without imputation.
 - **2026 is preliminary** through October; expect revisions.
 - **2026-12 is partial in PortWatch** (18 days).
 - **Balayan per-port files are mis-downloaded** (duplicate of Masao); combined file is canonical.

@@ -8,6 +8,12 @@ data/processed/ph-import-data/psa-monthly-releases/:
 - release_events.csv: every captured monthly release event.
 - release_dates_monthly.csv: earliest release disclosing monthly total imports
   for each reference month, 2019-01 through 2026-10.
+- headline_imports_monthly.csv: first-release headline total imports in USD
+  parsed from each target month's earliest import-disclosing release body.
+- headline_imports_latest_monthly.csv: latest available published total imports
+  per target month across captured release bodies (first-release headline plus
+  later revised levels stated in subsequent releases). Diagnostic only; this
+  series does not replace the locked first-release reconciliation reference.
 """
 
 from __future__ import annotations
@@ -57,6 +63,17 @@ MONTHS = {
 }
 TARGET_START = "2019-01"
 TARGET_END = "2026-10"
+
+IMPORTS_AMOUNT_RE = re.compile(
+    r"(?:USD\s*|\$)\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(billion|million)",
+    re.I,
+)
+HEADLINE_SECTION_RE = re.compile(
+    r"(?:total imported goods|total value of imported goods)"
+    r".{0,240}?(?:amounted to|valued at|reached)\s*"
+    r"(?:USD\s*|\$)\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(billion|million)",
+    re.I,
+)
 
 
 def rel_path(path: Path) -> str:
@@ -131,6 +148,101 @@ def parse_detail(node_id: str) -> dict:
     }
 
 
+def extract_headline_imports(body_text: str) -> dict | None:
+    """Extract the release's headline total import value in USD.
+
+    Two layouts exist in the captured PSA releases:
+    - 2019 and early 2020 Highlights pages: "USD X billion ... were imported
+      goods" in the opening trade summary.
+    - February 2020 onward (Highlights and IMTS): the "C. IMPORTS" section
+      states "total imported goods ... amounted to USD X billion".
+    """
+    section_idx = body_text.find("C. IMPORTS")
+    if section_idx >= 0:
+        section = body_text[section_idx : section_idx + 1400]
+        m = HEADLINE_SECTION_RE.search(section)
+        method = "imports_section_sentence"
+        if m:
+            value = _amount_to_usd(m.group(1), m.group(2))
+            return {
+                "headline_fob_usd": value,
+                "extraction_method": method,
+                "extraction_evidence": m.group(0).strip(),
+            }
+
+    phrase_idx = body_text.lower().find("were imported goods")
+    if phrase_idx >= 0:
+        prefix = body_text[max(0, phrase_idx - 200) : phrase_idx]
+        amounts = list(IMPORTS_AMOUNT_RE.finditer(prefix))
+        if amounts:
+            m = amounts[-1]
+            return {
+                "headline_fob_usd": _amount_to_usd(m.group(1), m.group(2)),
+                "extraction_method": "trade_summary_sentence",
+                "extraction_evidence": (
+                    prefix[m.start() :] + "were imported goods"
+                ).strip(),
+            }
+
+    return None
+
+
+def extract_same_month_prior_year_imports(body_text: str) -> dict | None:
+    """Extract the prior-year same-month total import level when stated."""
+    section_idx = body_text.find("C. IMPORTS")
+    if section_idx < 0:
+        return None
+    section = body_text[section_idx : section_idx + 750]
+    m = re.search(
+        r"(?:from|than)\s+(?:the\s+)?(?:USD\s*|\$)\s*"
+        r"([0-9][0-9,]*(?:\.[0-9]+)?)\s*(billion|million)"
+        r"[^.]{0,120}?(?:same month|same period)",
+        section,
+        re.I,
+    )
+    if not m:
+        return None
+    return {
+        "prior_year_fob_usd": _amount_to_usd(m.group(1), m.group(2)),
+        "extraction_method": "same_month_prior_year_sentence",
+        "extraction_evidence": section[max(0, m.start() - 100) : m.end()].strip(),
+    }
+
+
+def extract_since_month_imports(body_text: str) -> list[dict]:
+    """Extract revised prior-month import levels stated in since-clauses."""
+    section_idx = body_text.find("C. IMPORTS")
+    if section_idx < 0:
+        return []
+    section = body_text[section_idx : section_idx + 900]
+    found = []
+    for m in re.finditer(
+        r"import value was[^.]{0,120}?since\s+"
+        r"(January|February|March|April|May|June|July|August|September|October|November|December)"
+        r"\s+(\d{4})\s+with\s+(?:USD\s*|\$)\s*"
+        r"([0-9][0-9,]*(?:\.[0-9]+)?)\s*(billion|million)",
+        section,
+        re.I,
+    ):
+        month = MONTHS[m.group(1).capitalize()]
+        found.append(
+            {
+                "reference_month": f"{int(m.group(2)):04d}-{month:02d}",
+                "latest_fob_usd": _amount_to_usd(m.group(3), m.group(4)),
+                "extraction_method": "since_month_level_sentence",
+                "extraction_evidence": m.group(0).strip(),
+            }
+        )
+    return found
+
+
+def _amount_to_usd(number_text: str, unit: str) -> int:
+    value = float(number_text.replace(",", ""))
+    if unit.lower() == "million":
+        value /= 1000.0
+    return int(round(value * 1e9))
+
+
 def displayed_date_matches(iso_date: str, displayed: str) -> bool:
     try:
         expected = date.fromisoformat(iso_date)
@@ -183,6 +295,7 @@ def main() -> None:
         by_node.setdefault(row["node_id"], row)
 
     events = []
+    headlines_by_node = {}
     for node_id, lrow in by_node.items():
         detail_path = RAW_DIR / "detail" / f"detail_{node_id}.html"
         if not detail_path.exists():
@@ -191,6 +304,7 @@ def main() -> None:
         title = d["detail_title"] or lrow["listing_title"]
         release_date = d["detail_date"] or lrow["listing_date"]
         body_l = d["body_text"].lower()
+        headlines_by_node[node_id] = extract_headline_imports(d["body_text"])
         # Combined highlights/IMTS releases disclose these aggregates. Keep the
         # flags explicit so revisions or other release streams can be tagged.
         has_imports = "total imports" in body_l
@@ -259,13 +373,6 @@ def main() -> None:
             == ev["node_id"]
         )
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    event_fields = list(events[0].keys())
-    with (OUT_DIR / "release_events.csv").open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=event_fields)
-        w.writeheader()
-        w.writerows(events)
-
     target_months = []
     y, m = map(int, TARGET_START.split("-"))
     while f"{y:04d}-{m:02d}" <= TARGET_END:
@@ -273,6 +380,73 @@ def main() -> None:
         m += 1
         if m == 13:
             y, m = y + 1, 1
+
+    # Latest available published total import level per target month. Start
+    # from the locked first-release headline, then apply later revised levels
+    # stated in subsequent captured releases, in release-date order.
+    latest_by_month = {}
+    for ref in target_months:
+        ev = first_by_month.get(ref)
+        if not ev:
+            continue
+        headline = headlines_by_node.get(ev["node_id"])
+        if not headline:
+            continue
+        latest_by_month[ref] = {
+            "reference_month": ref,
+            "latest_fob_usd": headline["headline_fob_usd"],
+            "extraction_method": headline["extraction_method"],
+            "source_reference_month": ref,
+            "source_release_date": ev["release_date"],
+            "source_node_id": ev["node_id"],
+            "source_release_title": ev["title"],
+            "source_url": ev["url"],
+            "source_detail_file": ev["detail_file"],
+        }
+
+    def apply_latest(target: str, value: int, method: str, ev: dict) -> None:
+        if target not in target_months:
+            return
+        current = latest_by_month.get(target)
+        if current and current["source_release_date"] >= ev["release_date"]:
+            return
+        latest_by_month[target] = {
+            "reference_month": target,
+            "latest_fob_usd": value,
+            "extraction_method": method,
+            "source_reference_month": ev["reference_month"],
+            "source_release_date": ev["release_date"],
+            "source_node_id": ev["node_id"],
+            "source_release_title": ev["title"],
+            "source_url": ev["url"],
+            "source_detail_file": ev["detail_file"],
+        }
+
+    for ev in events:
+        detail = parse_detail(ev["node_id"])
+        prior = extract_same_month_prior_year_imports(detail["body_text"])
+        if prior and ev["reference_month"]:
+            year, month = map(int, ev["reference_month"].split("-"))
+            apply_latest(
+                f"{year - 1:04d}-{month:02d}",
+                prior["prior_year_fob_usd"],
+                prior["extraction_method"],
+                ev,
+            )
+        for mention in extract_since_month_imports(detail["body_text"]):
+            apply_latest(
+                mention["reference_month"],
+                mention["latest_fob_usd"],
+                mention["extraction_method"],
+                ev,
+            )
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    event_fields = list(events[0].keys())
+    with (OUT_DIR / "release_events.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=event_fields)
+        w.writeheader()
+        w.writerows(events)
 
     monthly_fields = [
         "reference_month",
@@ -306,11 +480,84 @@ def main() -> None:
                 }
             )
 
+    headline_fields = [
+        "reference_month",
+        "headline_fob_usd",
+        "extraction_method",
+        "release_date",
+        "node_id",
+        "reference_no",
+        "release_series",
+        "release_title",
+        "url",
+        "detail_file",
+    ]
+    missing_headlines = []
+    with (OUT_DIR / "headline_imports_monthly.csv").open(
+        "w", newline="", encoding="utf-8"
+    ) as f:
+        w = csv.DictWriter(f, fieldnames=headline_fields)
+        w.writeheader()
+        for ref in target_months:
+            ev = first_by_month.get(ref)
+            if not ev:
+                continue
+            headline = headlines_by_node.get(ev["node_id"])
+            if not headline:
+                missing_headlines.append(ref)
+                continue
+            w.writerow(
+                {
+                    "reference_month": ref,
+                    "headline_fob_usd": headline["headline_fob_usd"],
+                    "extraction_method": headline["extraction_method"],
+                    "release_date": ev["release_date"],
+                    "node_id": ev["node_id"],
+                    "reference_no": ev["reference_no"],
+                    "release_series": ev["release_series"],
+                    "release_title": ev["title"],
+                    "url": ev["url"],
+                    "detail_file": ev["detail_file"],
+                }
+            )
+
+    if missing_headlines:
+        raise SystemExit(
+            "Missing headline import value for: " + ", ".join(missing_headlines)
+        )
+
+    missing_latest = [m for m in target_months if m not in latest_by_month]
+    if missing_latest:
+        raise SystemExit(
+            "Missing latest total import value for: " + ", ".join(missing_latest)
+        )
+
+    latest_fields = [
+        "reference_month",
+        "latest_fob_usd",
+        "extraction_method",
+        "source_reference_month",
+        "source_release_date",
+        "source_node_id",
+        "source_release_title",
+        "source_url",
+        "source_detail_file",
+    ]
+    with (OUT_DIR / "headline_imports_latest_monthly.csv").open(
+        "w", newline="", encoding="utf-8"
+    ) as f:
+        w = csv.DictWriter(f, fieldnames=latest_fields)
+        w.writeheader()
+        for ref in target_months:
+            w.writerow(latest_by_month[ref])
+
     print(f"Events: {len(events)}")
     print(f"Months with imports release: {len(first_by_month)}")
     print(f"Target months covered: {sum(m in first_by_month for m in target_months)}/{len(target_months)}")
     print(f"Wrote {OUT_DIR / 'release_events.csv'}")
     print(f"Wrote {OUT_DIR / 'release_dates_monthly.csv'}")
+    print(f"Wrote {OUT_DIR / 'headline_imports_monthly.csv'}")
+    print(f"Wrote {OUT_DIR / 'headline_imports_latest_monthly.csv'}")
 
 
 if __name__ == "__main__":

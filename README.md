@@ -38,7 +38,7 @@ Inputs are [PSA monthly trade statistics](https://psa.gov.ph/statistics/export-i
 
 ## Status
 
-Work in progress as of 2026-12-30: raw inputs have been acquired and cleaned; cleaning and QA scripts and processed CSVs exist. The monthly panel, figures, Models A–C, and results are planned; no models or results yet. See Architecture and Data Flow and Project Structure for the current-versus-planned inventory. The first-download anchor is recorded in `data/MANIFEST.md`.
+Work in progress as of 2027-01-01: raw inputs have been acquired and cleaned, the monthly nowcast panel has been built with QA checks, the imports/port figures and `outputs/data_quality_note.md` exist, and target reconciliation is wired into the QA report. The locked first-release reconciliation gate is `fail_flagged` (22 of 94 months pass; target unvalidated, panel not frozen). A separate matched-vintage latest-total diagnostic passes 53 of 94 months and is diagnostic only. Pre-registration, Models A–C, and results are planned; no models or results yet. See Architecture and Data Flow and Project Structure for the current-versus-planned inventory. The first-download anchor is recorded in `data/MANIFEST.md`.
 
 ## Models
 
@@ -72,7 +72,7 @@ For target month `m` and target series `s` in {total, nonfuel}, let `y_m^s = 100
 - **Point-in-time and leakage guard:** For every input, use only observations dated on or before `nowcast_date`. The guard hard-fails when `nowcast_date <= month_end(m)`, when `nowcast_date >= release_date(m)`, or when any PSA input is released after `nowcast_date` (join on release dates, not assumed offsets). PortWatch and Brent are exempt from the hard release-date guard because the available files carry no historical vintage timestamps; the exemption is a documented revision-contamination limit. The Brent availability assumption is that the monthly `m` value is available by `nowcast_date`, which is at least 24 days after month end; this assumption is recorded in the pre-registration.
 - **Forward track:** Starting from the first-download anchor, capture immutable hashed snapshots of every input before each nowcast date. This is the only leakage-free evaluation track and is reported as provisional until enough months accumulate.
 - **Pre-registration:** Before running the test window, commit `outputs/preregistration.md` fixing equations, lag set, estimator, training window, minimum sample, missing-data rule, robustness list, primary endpoint, decision rule, and multiple-testing policy. Record its SHA-256 hash and freeze date in `data/MANIFEST.md`. No test results are viewed before the freeze.
-- **Target reconciliation gate:** Before freezing results, reconcile summed monthly import detail against the official PSA headline monthly total import series. Accept when the absolute relative difference is ≤0.5% for every overlapping month; fail and flag otherwise. As of 2026-12-30 no published headline monthly series is in the repository, so the gate is open; until it closes, report the summed series as unvalidated and include a target-measurement limitation.
+- **Target reconciliation gate:** Before freezing results, reconcile summed monthly import detail against the official PSA headline monthly total import series. Accept when the absolute relative difference is ≤0.5% for every overlapping month and detail and reference cover identical months; fail and flag otherwise. The gate is fail-closed: every status other than `pass` writes outputs and exits non-zero. The first-release headline reference (`headline_imports_monthly.csv`) was parsed on 2026-12-31; as of 2027-01-01 the gate is `fail_flagged` (22 of 94 months pass, max absolute relative difference 11.47% at 2020-03). The latest captured published total imports (`headline_imports_latest_monthly.csv`) form a separate matched-vintage diagnostic (`53` of `94` months pass) that does not close the locked gate. Until the locked gate passes, report the summed series as unvalidated and include a target-measurement limitation.
 - **Common evaluation mask:** Evaluate Models A, B, and C on the same months: `is_test_window & complete_inputs`. Report excluded months. The panel build fails on missing months, incomplete port months, or non-26-port coverage.
 - **Metrics:** RMSE is primary on the primary endpoint. Secondary results: RMSE for nonfuel and for simple year-on-year growth. The Diebold–Mariano (DM) test is secondary evidence: a paired test of whether two forecasts have equal expected squared-error loss. Report the loss differential (difference in squared errors), HAC (heteroskedasticity- and autocorrelation-consistent) standard-error lag rule, small-sample treatment, effect size, and confidence interval. With 24 forecast errors the test has low power; report the multiple-comparison context. Also report lead time to official release and performance by release-lag horizon.
 - **Robustness checks (fixed before viewing results):** (1) exclude 2020–21 from training; (2) simple year-on-year growth instead of log year-on-year growth ×100 as the target; (3) port calls instead of port tonnage as the port activity series; (4) port activity lagged one month; (5) drop the most recent 6 test months (2026-05 to 2026-10) as a revision-sensitivity check.
@@ -88,10 +88,11 @@ data/raw/ (PSA imports, PortWatch, Brent, saved PSA HTML)
   -> R/01_clean_imports.R -> data/processed/ph-import-data/imports_monthly.csv, imports_fuel_monthly.csv; outputs/fuel_code_map.csv
   -> R/02_clean_portwatch.R -> data/processed/port-activity/port_daily_clean.csv, port_monthly.csv
   -> R/03_clean_brent.R -> data/processed/brent-crude-history/brent_monthly.csv
-  -> scripts/psa_release_dates/capture.mjs + parse.py -> data/processed/ph-import-data/psa-monthly-releases/release_events.csv, release_dates_monthly.csv
+  -> scripts/psa_release_dates/capture.mjs + parse.py -> data/processed/ph-import-data/psa-monthly-releases/release_events.csv, release_dates_monthly.csv, headline_imports_monthly.csv, headline_imports_latest_monthly.csv
+  -> R/05_build_panel.R -> data/processed/panel.csv, outputs/qa/panel_checks.csv
+  -> R/07_reconcile_target.R -> outputs/qa/target_reconciliation*.csv (gate and latest-total diagnostic)
   -> R/04_qa_report.R -> outputs/qa_report.md, outputs/qa/*.csv
-  -> planned R/05_build_panel.R -> data/processed/panel.csv
-  -> planned R/06_plot_imports_port.R -> outputs/figures/*.png
+  -> R/06_plot_imports_port.R -> outputs/figures/*.png
   -> planned models A-C -> model report
 ```
 
@@ -117,13 +118,13 @@ data/raw/ (PSA imports, PortWatch, Brent, saved PSA HTML)
 | Small sample and structural break | An 82-month panel and 24-month test window include the 2020–21 pandemic break; the test window has 24 monthly errors. | Flag `is_pandemic`; exclude 2020–21 from training in the robustness check; report effect sizes and confidence intervals; treat DM as secondary. | Low statistical power; DM cannot establish significance with 24 errors. |
 | Proxy and scope limits | Port tonnage is a physical-volume proxy for USD import value; air cargo is omitted; there is no container split; Brent is an energy-cost proxy, not an import price index; the nonfuel target is PSCC chapter 27 only. | Keep port calls as secondary; report scope limits; avoid causal claims. | Conclusions apply only to these proxies and the chapter 27 nonfuel definition. |
 | Source fragility and access | PSA endpoints return Cloudflare 403 to plain HTTP and headless Chrome; capture needs a headful Chrome/Chromium session; all inputs are public and no credentials are used. | Run capture in a local headful browser session; track capture scripts and manifest hashes; archive snapshots; do not bypass the challenge. | Live recapture needs an interactive browser session and network access. |
-| Open validation gap | Summed monthly detail has not been checked against official PSA headline monthly totals. | Apply the target-reconciliation gate in Evaluation Protocol; if no reference series is available, label the target unvalidated and include sensitivity results. | Published-total reconciliation is open as of 2026-12-30. |
+| Open validation gap | Summed monthly detail fails the locked first-release reconciliation gate (22 of 94 months pass); the mixed-vintage comparison can reflect PSA revisions and scope differences. | Apply the fail-closed target-reconciliation gate in Evaluation Protocol, report the latest-total diagnostic separately, label the target unvalidated while the gate fails, and include sensitivity results if needed. | Locked gate is `fail_flagged` as of 2027-01-01; panel remains unfrozen. |
 | Multiple comparisons | A/B/C comparisons plus robustness variants increase false-positive risk. | Pre-register specifications and checks; treat DM as secondary; report confidence intervals; keep a finite robustness list. | Unregistered exploratory comparisons are not corrected. |
 | Scalability | Extending history, adding ports, or refreshing monthly requires new captures, hashes, release-calendar updates, and manifest entries; manual capture does not support unattended refresh. | Document snapshot steps; provide a verification script; have the panel build validate 26-port coverage. | Manual capture and the browser dependency limit update frequency. |
 
 ## Installation
 
-Prerequisites: R 4.6.2 with `data.table`, `lubridate`, and `knitr`; planned figures add `ggplot2` 4.0.5. Python 3.15.3 (standard library only). Node.js 26.15.0, using its built-in WebSocket for Chrome DevTools Protocol (CDP) capture. A headful Chrome/Chromium session is required: PSA returns Cloudflare 403 to plain HTTP and headless Chrome, so capture runs in a normal browser session and does not bypass the challenge. No credentials are needed. Dependencies are not locked yet; add `renv.lock` and `.tool-versions` before freezing models.
+Prerequisites: R 4.6.2 with `data.table`, `lubridate`, `knitr`, and `ggplot2` 4.0.5. Python 3.15.3 (standard library only). Node.js 26.15.0, using its built-in WebSocket for Chrome DevTools Protocol (CDP) capture. A headful Chrome/Chromium session is required: PSA returns Cloudflare 403 to plain HTTP and headless Chrome, so capture runs in a normal browser session and does not bypass the challenge. No credentials are needed. `.tool-versions` records toolchain versions; R dependencies are not locked yet, so add `renv.lock` before freezing models.
 
 Clone the repository:
 
@@ -134,14 +135,19 @@ cd ph-import-nowcast
 
 ## Usage
 
-Run scripts from the project root. Existing cleaning and QA scripts, in order:
+Run scripts from the project root. Existing cleaning, panel, QA, and figure scripts, in order:
 
 ```sh
 Rscript R/01_clean_imports.R
 Rscript R/02_clean_portwatch.R
 Rscript R/03_clean_brent.R
+Rscript R/05_build_panel.R
+Rscript R/07_reconcile_target.R
 Rscript R/04_qa_report.R
+Rscript R/06_plot_imports_port.R
 ```
+
+`R/07_reconcile_target.R` writes its gate and diagnostic CSVs before exiting non-zero when the locked gate is not `pass`. Run `R/04_qa_report.R` afterward; it reads those outputs and reports the gate status.
 
 Rebuild the monthly PSA release calendar from captured HTML:
 
@@ -150,21 +156,21 @@ node scripts/psa_release_dates/capture.mjs
 python3 scripts/psa_release_dates/parse.py
 ```
 
-Planned pipeline: `Rscript R/05_build_panel.R` writes `data/processed/panel.csv`; `Rscript R/06_plot_imports_port.R` writes figures to `outputs/figures/`; planned model scripts write `outputs/sprint2_report.md` (second work sprint report). No analysis pipeline exists yet beyond cleaning and QA.
+Planned model scripts write `outputs/sprint2_report.md` (second work sprint report). The cleaned-data pipeline ends at `outputs/qa_report.md`, `data/processed/panel.csv`, and `outputs/figures/*.png`.
 
 ## Demo
 
-No runnable demo yet. The current inspectable output is `outputs/qa_report.md`. Planned figures and the model report are listed under Usage.
+No runnable demo yet. Current inspectable outputs are `outputs/qa_report.md`, `outputs/data_quality_note.md`, `outputs/qa/target_reconciliation*.csv`, `data/processed/panel.csv`, and `outputs/figures/*.png`. Planned pre-registration and model report are listed under Usage.
 
 ## Project Structure
 
-- `R/` — cleaning and QA scripts; planned panel, plot, and model scripts.
+- `R/` — cleaning, panel, QA, and figure scripts; planned model scripts.
 - `scripts/` — `psa_release_dates/` capture and parse scripts; planned `fetch_raw.sh` verification script.
 - `data/MANIFEST.md` — tracked raw download log, provenance, timestamps, units, and hashes.
 - `data/raw/` — gitignored raw downloads and saved HTML snapshots.
-- `data/processed/` — cleaned source tables under `ph-import-data/`, `port-activity/`, and `brent-crude-history/`; `panel.csv` is planned.
+- `data/processed/` — cleaned source tables under `ph-import-data/`, `port-activity/`, and `brent-crude-history/`, plus `panel.csv`.
 - `data/search-strings.md` — raw data search queries.
-- `outputs/` — `qa_report.md`, `fuel_code_map.csv`, and `qa/` checks; planned figures, pre-registration, and model report.
+- `outputs/` — `qa_report.md`, `data_quality_note.md`, `fuel_code_map.csv`, `qa/` checks including target-reconciliation gate and diagnostic CSVs, and `figures/`; planned pre-registration and model report.
 - `LICENSE` — MIT license text.
 
 ## License

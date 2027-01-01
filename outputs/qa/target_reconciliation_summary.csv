@@ -1,0 +1,22 @@
+metric,value
+gate_status,fail_flagged
+gate_tolerance_pct,0.5
+gate_reason,72 of 94 overlapping months exceed 0.5% tolerance
+detail_file,data/processed/ph-import-data/imports_monthly.csv
+reference_file,data/processed/ph-import-data/psa-monthly-releases/headline_imports_monthly.csv
+detail_vintage,latest-vintage processed PSA detail (imports_monthly.csv)
+reference_vintage,first-release headline totals from captured release HTML
+comparison_basis,latest-vintage detail vs first-release headline; mixed vintage
+detail_months,94
+reference_months,94
+overlapping_months,94
+detail_months_without_reference,0
+reference_months_without_detail,0
+passing_months,22
+failing_months,72
+max_abs_relative_diff_pct,11.4669
+worst_month,2020-03
+median_relative_diff_pct,-2.9659
+panel_overlapping_months,82
+panel_failing_months,61
+panel_max_abs_relative_diff_pct,11.4669

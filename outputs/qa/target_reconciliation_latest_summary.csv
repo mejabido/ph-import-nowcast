@@ -1,0 +1,22 @@
+metric,value
+diagnostic_status,fail_flagged
+diagnostic_tolerance_pct,0.5
+diagnostic_reason,41 of 94 overlapping months exceed 0.5% tolerance
+detail_file,data/processed/ph-import-data/imports_monthly.csv
+reference_file,data/processed/ph-import-data/psa-monthly-releases/headline_imports_latest_monthly.csv
+detail_vintage,latest-vintage processed PSA detail (imports_monthly.csv)
+reference_vintage,latest captured published total imports across release HTML
+comparison_basis,"latest-vintage detail vs latest captured published total; diagnostic only, not the locked gate"
+detail_months,94
+reference_months,94
+overlapping_months,94
+detail_months_without_reference,0
+reference_months_without_detail,0
+passing_months,53
+failing_months,41
+max_abs_relative_diff_pct,11.4669
+worst_month,2020-03
+median_relative_diff_pct,-0.0314
+panel_overlapping_months,82
+panel_failing_months,30
+panel_max_abs_relative_diff_pct,11.4669
