@@ -23,6 +23,28 @@ release_events <- fread("data/processed/ph-import-data/psa-monthly-releases/rele
 release_monthly <- fread("data/processed/ph-import-data/psa-monthly-releases/release_dates_monthly.csv")
 panel_checks <- fread("outputs/qa/panel_checks.csv")
 panel_vals <- setNames(panel_checks$value, panel_checks$metric)
+recon_summary <- fread("outputs/qa/target_reconciliation_summary.csv")
+recon <- fread("outputs/qa/target_reconciliation.csv")
+recon_latest_summary <- fread("outputs/qa/target_reconciliation_latest_summary.csv")
+recon_latest <- fread("outputs/qa/target_reconciliation_latest.csv")
+recon_vals <- setNames(recon_summary$value, recon_summary$metric)
+recon_latest_vals <- setNames(recon_latest_summary$value, recon_latest_summary$metric)
+
+recon_by_year <- function(d) {
+  if (nrow(d) == 0L) return(data.table(
+    year = character(), months = integer(), passing = integer(),
+    failing = integer(), max_abs_relative_diff_pct = numeric(),
+    median_relative_diff_pct = numeric()
+  ))
+  d[, year := substr(month, 1, 4)]
+  d[, .(
+    months = .N,
+    passing = sum(passes),
+    failing = sum(!passes),
+    max_abs_relative_diff_pct = round(max(abs_relative_diff_pct), 4),
+    median_relative_diff_pct = round(median(relative_diff_pct), 4)
+  ), by = year][order(year)]
+}
 
 md_table <- function(x) {
   paste(knitr::kable(x, format = "pipe"), collapse = "\n")
@@ -121,7 +143,7 @@ release_checks <- data.table(
 report <- c(
   "# Data-cleaning QA report",
   "",
-  "Prepared: 2026-12-28; updated 2026-12-31 after building the monthly panel. Scope: clean and date the raw inputs for the Philippine import nowcast (Sprint 1 work item, 30 Dec – 2 Jan), then build and check `data/processed/panel.csv`.",
+  "Prepared: 2026-12-28; updated 2027-01-01 after target reconciliation review fixes. Scope: clean and date the raw inputs for the Philippine import nowcast (Sprint 1 work item, 30 Dec – 2 Jan), then build and check `data/processed/panel.csv`.",
   "",
   "## Locked decisions",
   "",
@@ -142,6 +164,8 @@ report <- c(
   "| `data/processed/brent-crude-history/brent_monthly.csv` | 475 months, 1987-05 to 2026-11: Brent USD/barrel |",
   "| `data/processed/ph-import-data/psa-monthly-releases/release_events.csv` | 97 PSA monthly trade release events, 2019-01-10 to 2026-12-29 |",
   "| `data/processed/ph-import-data/psa-monthly-releases/release_dates_monthly.csv` | 94 reference months, 2019-01 to 2026-10: first release disclosing monthly total imports |",
+  "| `data/processed/ph-import-data/psa-monthly-releases/headline_imports_monthly.csv` | 94 months, 2019-01 to 2026-10: first-release headline total imports in USD |",
+  "| `data/processed/ph-import-data/psa-monthly-releases/headline_imports_latest_monthly.csv` | 94 months, 2019-01 to 2026-10: latest captured published total imports in USD (diagnostic reference) |",
   "| `outputs/fuel_code_map.csv` | Chapter 27 codes seen in each PSCC vintage with row counts and FOB totals |",
   "| `data/processed/panel.csv` | 82 target months, 2020-01 to 2026-10: keys, targets, lagged imports, Brent, port activity, and flags |",
   "",
@@ -238,9 +262,37 @@ report <- c(
   "",
   "The `2020-01` row has `complete_inputs = FALSE` because lagged log and simple YoY growth for `2019-12` require `2018-12`, outside imports and port coverage starting `2019-01`. Missing values are not imputed or zero-filled. The test window is unaffected.",
   "",
-  "## 6. Open caveats before the panel freeze",
+  "## 6. Target reconciliation",
   "",
-  "- **Published-total validation:** summed monthly detail has not been checked against official PSA published headline monthly totals (no reference series in repo; OpenStat API blocked). Add one external check if available.",
+  "`R/07_reconcile_target.R` compares latest-vintage summed monthly import detail (`imports_monthly.csv`) against two PSA total-import references. The locked gate uses first-release headline totals (`headline_imports_monthly.csv`) and a fixed 0.5% absolute relative tolerance with identical month coverage. The separate diagnostic uses the latest captured published total imports per month (`headline_imports_latest_monthly.csv`); it does not replace the locked gate.",
+  "",
+  sprintf("**Locked first-release gate:** `%s` (%s of %s overlapping months pass; gate reason: %s). `difference_usd = headline_fob_usd - summed_detail_fob_usd`, so a negative value means summed detail exceeds the published headline; `relative_diff_pct` divides by summed detail. At least one gate status other than `pass` exits non-zero after writing outputs.",
+          recon_vals[["gate_status"]], recon_vals[["passing_months"]],
+          recon_vals[["overlapping_months"]], recon_vals[["gate_reason"]]),
+  "",
+  md_table(recon_summary),
+  "",
+  "Month-level gate results by year:",
+  "",
+  md_table(recon_by_year(copy(recon))),
+  "",
+  sprintf("**Latest-total diagnostic:** `%s` (%s of %s overlapping months pass; reason: %s). This mixed-vintage check is diagnostic only and does not close the locked gate.",
+          recon_latest_vals[["diagnostic_status"]], recon_latest_vals[["passing_months"]],
+          recon_latest_vals[["overlapping_months"]], recon_latest_vals[["diagnostic_reason"]]),
+  "",
+  md_table(recon_latest_summary),
+  "",
+  "Month-level diagnostic results by year:",
+  "",
+  md_table(recon_by_year(copy(recon_latest))),
+  "",
+  "The comparison basis is mixed vintage: detail comes from the latest downloaded OpenStat yearly files, while the gate reference comes from first-release release pages. Revision and scope differences can exceed 0.5%, so a `fail_flagged` gate result can reflect vintage mismatch rather than an invalid target series. The latest-total diagnostic partly isolates this by using revised total-import levels restated in later captured releases, but older releases do not restate prior-year levels and recent months are not fully re-published in captured pages.",
+  "",
+  "## 7. Open caveats before the panel freeze",
+  "",
+  sprintf("- **Target validation:** the locked first-release reconciliation gate is `%s`, so the summed-detail target remains unvalidated and the panel is not frozen. The latest-total diagnostic is `%s` (%s of %s months pass) and is diagnostic only; it cannot by itself close the gate.",
+          recon_vals[["gate_status"]], recon_latest_vals[["diagnostic_status"]],
+          recon_latest_vals[["passing_months"]], recon_latest_vals[["overlapping_months"]]),
   "- **First panel month incomplete:** `2020-01` lacks lagged YoY growth inputs because source coverage starts `2019-01`; training rows start `2020-02` without imputation.",
   "- **2026 is preliminary** through October; expect revisions.",
   "- **2026-12 is partial in PortWatch** (18 days).",

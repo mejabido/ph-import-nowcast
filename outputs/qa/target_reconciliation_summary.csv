@@ -4,7 +4,9 @@ gate_tolerance_pct,0.5
 gate_reason,72 of 94 overlapping months exceed 0.5% tolerance
 detail_file,data/processed/ph-import-data/imports_monthly.csv
 reference_file,data/processed/ph-import-data/psa-monthly-releases/headline_imports_monthly.csv
-reference_vintage,first-release headline values parsed from captured PSA detail HTML
+detail_vintage,latest-vintage processed PSA detail (imports_monthly.csv)
+reference_vintage,first-release headline totals from captured release HTML
+comparison_basis,latest-vintage detail vs first-release headline; mixed vintage
 detail_months,94
 reference_months,94
 overlapping_months,94
