@@ -1,6 +1,6 @@
 # Data quality note
 
-Prepared: 2026-12-31. Scope: processed inputs, the monthly nowcast panel (`data/processed/panel.csv`), and figures for the Philippine merchandise import nowcast.
+Prepared: 2026-12-31; updated 2027-01-01 after target reconciliation gate review. Scope: processed inputs, the monthly nowcast panel (`data/processed/panel.csv`), and figures for the Philippine merchandise import nowcast.
 
 Companion documents: `README.md` (specification), `data/MANIFEST.md` (raw provenance and hashes), and `outputs/qa_report.md` (full check tables). Raw snapshots live under `data/raw/`, which is gitignored; `data/MANIFEST.md` records source URLs, download or capture times (PST, +0800), units, and SHA-256 hashes.
 
@@ -43,6 +43,7 @@ Panel coverage uses 12 months of pre-2020 history (`2019-01` to `2019-12`) for t
 - Port activity: combined HDX file is canonical; all 26 ports are present on all 2,909 days with no missing or negative values. The `import` aggregate differs from the sum of its category components by at most 4 tons on some days, consistent with rounding; the primary series uses `import` directly.
 - Brent: FRED monthly series has 475 months with no gaps, duplicates, or NA values. EIA annual `RBRTE` cross-check differs from annual FRED means by at most 0.28 USD across 39 overlapping years. Macrotrends files are provenance only and not used.
 - Release calendar: 97 captured monthly trade release events parsed and cross-checked between listing and detail pages; 94 reference months selected as the earliest release disclosing monthly total imports. All release dates fall after their reference month end; lag range is 24–43 days (median 39). No duplicate reference months.
+- Target reconciliation: `R/07_reconcile_target.R` compares latest-vintage summed monthly detail with first-release PSA headline totals on 94 overlapping months. The locked gate is `fail_flagged` (22 pass, max absolute relative difference 11.47% at 2020-03); a separate matched-vintage latest-total diagnostic is also `fail_flagged` (53 pass). Gate output is fail-closed.
 - Panel: 82 unique months, no duplicate rows, all timing assertions passed. Release dates are strictly increasing.
 - Figures: `outputs/figures/imports_port_levels.png` and `imports_port_yoy.png` use total imports and primary port tonnage only; port calls remain secondary. Both shade 2020–21 and mark the test window.
 
@@ -88,7 +89,7 @@ The 2020 port spike is large relative to adjacent months and produces extreme po
 ## 7. Caveats and limitations
 
 - **PSA latest vintage and preliminary data:** imports are the latest available vintages, not a historical real-time release panel. October 2026 is preliminary; prior months may be revised. No PSA revision history is reconstructed.
-- **Target reconciliation gate open:** summed monthly detail has not been checked against official PSA published headline monthly totals because no reference series is in the repository and the OpenStat API is blocked by Cloudflare. The target is currently unvalidated; the planned gate requires agreement within 0.5% relative difference for every overlapping month. If no reference series is added, models must label the target unvalidated and add sensitivity.
+- **Target reconciliation gate failed:** the locked gate compares latest-vintage summed monthly detail with first-release PSA headline totals and requires agreement within 0.5% absolute relative difference for every overlapping month with identical coverage. As of 2027-01-01 the gate is `fail_flagged` (22 of 94 months pass; max absolute relative difference 11.47% at 2020-03; 72 months fail). A separate matched-vintage latest-total diagnostic is also `fail_flagged` (53 of 94 months pass) and does not close the locked gate. The target remains unvalidated; models must report the target-measurement limitation and include sensitivity.
 - **PortWatch revised snapshot:** daily values come from one revised combined snapshot ending 2026-12-18; historical revisions are not reconstructed. Revision contamination is a documented limit of the pseudo-out-of-sample backtest.
 - **Brent availability assumption:** FRED has no release timestamps. The pipeline assumes the monthly `m` average is available by `nowcast_date`; with release lags of at least 24 days after month end this is plausible but not verifiable from the source file. Brent is an energy-cost proxy, not an import price index.
 - **Small sample and break:** 82 panel months and 24 test errors give low statistical power. The 2020–21 pandemic creates a structural break; DM tests are secondary evidence and the training-window sensitivity excluding 2020–21 is reported.
